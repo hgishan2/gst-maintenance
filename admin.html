@@ -216,6 +216,29 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
   #adminContent .admin-filter-bar .range-btn{font-size:.66rem;padding-inline:6px!important}
   #adminTabs .nav-link{padding-inline:7px!important;font-size:.7rem!important}
 }
+#adminContent{font-variant-numeric:tabular-nums}
+#adminContent .admin-filter-bar{padding:9px 12px!important;margin-bottom:10px!important}
+#adminContent .admin-filter-bar>.d-flex:first-child{margin-bottom:6px!important}
+#adminContent .admin-filter-bar .row{--bs-gutter-y:.35rem}
+#adminContent .admin-filter-bar .form-label{margin-bottom:2px!important;font-size:.68rem!important}
+#adminContent .today-overview{padding:12px 14px!important;margin-bottom:10px!important}
+#adminContent .today-overview .row{--bs-gutter-y:.55rem;--bs-gutter-x:.8rem}
+#adminContent .admin-quick-stats{margin-bottom:10px!important;gap:7px}
+#adminContent .stat-card{min-height:64px!important;padding:9px 11px!important;border-radius:13px!important}
+#adminContent .stat-card:after{width:62px;height:62px}
+#adminContent .stat-card .fs-4{font-size:1.55rem!important;line-height:1.05;margin-top:3px!important}
+#adminContent .stat-card small{font-size:.63rem!important;letter-spacing:.07em}
+#adminTabs{margin-bottom:10px!important;gap:4px!important}
+#adminTabs .nav-link{min-height:40px;padding:8px 9px!important;font-size:.78rem!important}
+#adminTabs .nav-link .badge{font-size:.61rem;padding:.28em .48em}
+#adminTabsContent>.tab-pane>.card,#adminTabsContent .tab-pane .card{padding:16px!important}
+#adminTabsContent .table thead th{padding:8px 9px;font-size:.63rem;letter-spacing:.06em}
+#adminTabsContent .table tbody td{padding:7px 9px;font-size:.78rem}
+#adminTabsContent .table tbody tr{border-color:rgba(80,117,153,.22)}
+#adminTabsContent .progress{height:13px!important}
+#approvalsTableBody .btn{min-height:34px!important}
+#approvalReviewModal .modal-body{padding-top:16px}
+#approvalReviewModal .form-control,#approvalReviewModal .form-select{min-height:38px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 :root{--status-green:#76e3b6;--status-green-bg:rgba(66,214,164,.16);--status-green-border:rgba(66,214,164,.48);--status-amber:#ffd166;--status-amber-bg:rgba(255,191,91,.16);--status-amber-border:rgba(255,191,91,.5);--status-orange:#ffad66;--status-orange-bg:rgba(255,137,64,.16);--status-orange-border:rgba(255,137,64,.5);--status-red:#ff9a9a;--status-red-bg:rgba(255,113,113,.16);--status-red-border:rgba(255,113,113,.5);--status-blue:#75d9fb;--status-blue-bg:rgba(53,197,244,.15);--status-blue-border:rgba(53,197,244,.5)}
 .text-success{color:var(--status-green)!important}.text-warning{color:var(--status-amber)!important}.text-orange{color:var(--status-orange)!important}.text-danger{color:var(--status-red)!important}.text-info{color:var(--status-blue)!important}
@@ -331,6 +354,63 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
     </div>
   </div>
 
+  <div class="modal fade" id="approvalReviewModal" tabindex="-1" aria-labelledby="approvalReviewTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content shadow-lg">
+        <div class="modal-header border-bottom-0 pb-0">
+          <div>
+            <h6 class="modal-title fw-bold text-info mb-1" id="approvalReviewTitle">Review submission</h6>
+            <small id="approvalReviewMeta" class="text-muted"></small>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="approvalReviewType">
+          <input type="hidden" id="approvalReviewId">
+          <div id="approvalReviewError" class="alert alert-danger d-none py-2 small" role="alert"></div>
+          <div class="row g-2 mb-2">
+            <div class="col-md-6">
+              <label class="form-label small mb-1" for="approvalTechnician">Technician</label>
+              <select id="approvalTechnician" class="form-select form-select-sm"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small mb-1" for="approvalDate">Date</label>
+              <input type="date" id="approvalDate" class="form-control form-control-sm">
+            </div>
+          </div>
+          <div id="approvalJobFields">
+            <div class="row g-2 mb-2">
+              <div class="col-md-4"><label class="form-label small mb-1" for="approvalJobStart">Start time</label><input type="time" id="approvalJobStart" class="form-control form-control-sm"></div>
+              <div class="col-md-4"><label class="form-label small mb-1" for="approvalJobFinish">Finish time</label><input type="time" id="approvalJobFinish" class="form-control form-control-sm"></div>
+              <div class="col-md-4"><label class="form-label small mb-1" for="approvalJobHours">Duration (max 10 hours)</label><input type="number" id="approvalJobHours" class="form-control form-control-sm" min="0" max="10" step="0.01"></div>
+            </div>
+            <div class="mb-2"><label class="form-label small mb-1" for="approvalJobLocation">Unit / location</label><input type="text" id="approvalJobLocation" class="form-control form-control-sm"></div>
+            <div class="mb-2"><label class="form-label small mb-1" for="approvalJobNotes">Notes / description</label><textarea id="approvalJobNotes" class="form-control form-control-sm" rows="3"></textarea></div>
+            <div class="mb-2"><label class="form-label small mb-1" for="approvalJobAction">Action taken / additional notes</label><textarea id="approvalJobAction" class="form-control form-control-sm" rows="2"></textarea></div>
+          </div>
+          <div id="approvalOtFields" class="d-none">
+            <div class="row g-2 mb-2">
+              <div class="col-md-4"><label class="form-label small mb-1" for="approvalOtStart">Start time</label><input type="time" id="approvalOtStart" class="form-control form-control-sm"></div>
+              <div class="col-md-4"><label class="form-label small mb-1" for="approvalOtFinish">Finish time</label><input type="time" id="approvalOtFinish" class="form-control form-control-sm"></div>
+              <div class="col-md-4"><label class="form-label small mb-1" for="approvalOtHours">Hours</label><input type="number" id="approvalOtHours" class="form-control form-control-sm" min="0.01" max="24" step="0.01"></div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-md-6"><label class="form-label small mb-1" for="approvalOtType">Work type</label><input type="text" id="approvalOtType" class="form-control form-control-sm"></div>
+              <div class="col-md-6"><label class="form-label small mb-1" for="approvalOtLocation">Location</label><input type="text" id="approvalOtLocation" class="form-control form-control-sm"></div>
+            </div>
+            <div class="mb-2"><label class="form-label small mb-1" for="approvalOtNotes">Reason / notes</label><textarea id="approvalOtNotes" class="form-control form-control-sm" rows="3"></textarea></div>
+          </div>
+          <div class="small text-muted mb-2">Edits are saved on approval. Rejection keeps the submitted record unchanged.</div>
+          <div class="mb-1"><label class="form-label small mb-1" for="approvalRejectionReason">Rejection note (optional)</label><textarea id="approvalRejectionReason" class="form-control form-control-sm" rows="2"></textarea></div>
+        </div>
+        <div class="modal-footer border-top-0 pt-0">
+          <button id="approvalRejectBtn" type="button" class="btn btn-outline-danger flex-fill" onclick="decideApproval('reject')"><i class="bi bi-x-circle me-1"></i>Reject</button>
+          <button id="approvalApproveBtn" type="button" class="btn btn-success flex-fill" onclick="decideApproval('approve')"><i class="bi bi-check-circle me-1"></i>Approve</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Admin Main Portal Content Container -->
   <div id="adminContent" class="container mt-3" style="display: none;">
 
@@ -434,6 +514,11 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
         </button>
       </li>
       <li class="nav-item" role="presentation">
+        <button class="nav-link" id="pills-approvals-tab" data-bs-toggle="pill" data-bs-target="#pills-approvals" type="button" role="tab" onclick="loadApprovals()">
+          <i class="bi bi-clipboard-check me-1"></i>Approvals <span id="approvalPendingBadge" class="badge bg-warning text-dark ms-1">0</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
         <button class="nav-link" id="pills-admin-logs-tab" data-bs-toggle="pill" data-bs-target="#pills-admin-logs" type="button" role="tab">
           <i class="bi bi-journal-text me-1"></i>Job Logs
         </button>
@@ -472,6 +557,34 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
 
     <!-- Tab Panels -->
     <div class="tab-content" id="adminTabsContent">
+
+      <div class="tab-pane fade" id="pills-approvals" role="tabpanel" aria-labelledby="pills-approvals-tab">
+        <div class="card p-3 shadow-sm">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2 border-bottom border-secondary pb-2">
+            <h6 class="text-info fw-bold m-0"><i class="bi bi-clipboard-check me-1"></i>Pending Approvals</h6>
+            <button type="button" class="btn btn-outline-info btn-sm" onclick="loadApprovals()"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-sm-4">
+              <label class="visually-hidden" for="approvalTypeFilter">Record type</label>
+              <select id="approvalTypeFilter" class="form-select form-select-sm" onchange="renderApprovals()">
+                <option value="all">All record types</option><option value="job">Job Logs</option><option value="overtime">Overtime</option>
+              </select>
+            </div>
+            <div class="col-sm-8">
+              <label class="visually-hidden" for="approvalSearch">Search approvals</label>
+              <input id="approvalSearch" type="search" class="form-control form-control-sm" placeholder="Search technician or details…" oninput="renderApprovals()">
+            </div>
+          </div>
+          <div id="approvalQueueStatus" class="small text-muted mb-2" role="status" aria-live="polite">Loading pending submissions…</div>
+          <div class="table-responsive">
+            <table class="table table-dark table-hover table-striped small align-middle mb-0">
+              <thead><tr><th>Type</th><th>Date</th><th>Technician</th><th>Details</th><th>Time / Hours</th><th class="text-end">Review</th></tr></thead>
+              <tbody id="approvalsTableBody"><tr><td colspan="6" class="text-center text-muted py-3">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
 
       <!-- TAB 0: TECHNICIAN PERFORMANCE DASHBOARD -->
       <div class="tab-pane fade show active" id="pills-perf" role="tabpanel">
@@ -821,6 +934,26 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
   <script>
     let adminModalInstance;
     let fetchedLogs = [], fetchedReadings = [], fetchedOt = [];
+    let pendingApprovals = [];
+    let approvalReviewModal;
+
+    function enableTextAssistance(field) {
+      if (!field.matches('textarea, input:not([type]), input[type="text"]')) return;
+      if (/pin|search/i.test(field.id)) {
+        field.setAttribute('spellcheck', 'false');
+        field.setAttribute('autocorrect', 'off');
+        field.setAttribute('autocapitalize', 'none');
+        return;
+      }
+      field.setAttribute('spellcheck', 'true');
+      field.setAttribute('autocorrect', 'on');
+      field.setAttribute('autocapitalize', 'sentences');
+    }
+
+    document.querySelectorAll('textarea, input:not([type]), input[type="text"]').forEach(enableTextAssistance);
+    document.addEventListener('focusin', e => {
+      if (e.target instanceof HTMLElement) enableTextAssistance(e.target);
+    });
 
     document.addEventListener("DOMContentLoaded", () => {
       adminModalInstance = new bootstrap.Modal(document.getElementById('adminLoginModal'));
@@ -835,6 +968,16 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       document.getElementById('pills-charts-tab').addEventListener('shown.bs.tab', renderCharts);
       document.getElementById('pills-admin-techs-tab').addEventListener('shown.bs.tab', loadTechList);
       document.getElementById('pills-insights-tab').addEventListener('shown.bs.tab', renderInsights);
+      document.getElementById('approvalJobStart').addEventListener('input', syncApprovalJobHours);
+      document.getElementById('approvalJobFinish').addEventListener('input', syncApprovalJobHours);
+      document.getElementById('approvalJobHours').addEventListener('input', syncApprovalJobFinish);
+      document.getElementById('approvalOtStart').addEventListener('input', syncApprovalOtHours);
+      document.getElementById('approvalOtFinish').addEventListener('input', syncApprovalOtHours);
+      document.getElementById('approvalOtHours').addEventListener('input', syncApprovalOtFinish);
+      document.getElementById('approvalsTableBody').addEventListener('click', e => {
+        const button = e.target.closest('[data-approval-type][data-approval-id]');
+        if (button) openApprovalReview(button.dataset.approvalType, button.dataset.approvalId);
+      });
       initInsOpts();
 
       const adminCatSel = document.getElementById('adminSchedCategory');
@@ -857,6 +1000,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
         loadTechList();
         loadDashboardData();
         loadTodayOverview();
+        loadApprovals();
       } else {
         document.getElementById('adminLogoutBtn').classList.add('d-none');
         document.getElementById('adminContent').style.display = 'none';
@@ -969,6 +1113,203 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       renderCharts();
       renderInsights();
       loadPrevPeriod();
+    }
+
+    function adminApprovalBadge(status) {
+      const value = String(status || 'approved').toLowerCase();
+      const style = value === 'pending' ? 'bg-warning' : value === 'rejected' ? 'bg-danger' : 'bg-success';
+      const label = value === 'pending' ? 'Pending approval' : value === 'rejected' ? 'Rejected' : 'Approved';
+      return `<span class="badge ${style}">${label}</span>`;
+    }
+
+    async function loadApprovals() {
+      const apin = localStorage.getItem('admin_pin');
+      if (!apin) return;
+      const status = document.getElementById('approvalQueueStatus');
+      status.textContent = 'Loading pending submissions…';
+      try {
+        const url = `${CONFIG.SCRIPT_URL}?key=${encodeURIComponent(CONFIG.KEY)}&action=approvals&apin=${encodeURIComponent(apin)}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        if (!response.ok || !data.ok || !Array.isArray(data.logs) || !Array.isArray(data.overtime)) {
+          throw new Error(data.error || 'The server returned an invalid approval queue.');
+        }
+        pendingApprovals = [
+          ...data.logs.map(row => ({ ...row, approvalType: 'job', technician: normalizeTechName(row.technician) })),
+          ...data.overtime.map(row => ({ ...row, approvalType: 'overtime', technician: normalizeTechName(row.technician) }))
+        ];
+        document.getElementById('approvalPendingBadge').textContent = pendingApprovals.length;
+        status.textContent = pendingApprovals.length ? `${pendingApprovals.length} submission(s) waiting for review` : 'No submissions are waiting for review.';
+        renderApprovals();
+      } catch (error) {
+        status.textContent = `Could not load approvals: ${error.message}`;
+        document.getElementById('approvalsTableBody').innerHTML = '<tr><td colspan="6" class="text-center text-danger py-3">Approval queue unavailable. Refresh to try again.</td></tr>';
+      }
+    }
+
+    function renderApprovals() {
+      const body = document.getElementById('approvalsTableBody');
+      if (!body) return;
+      const type = document.getElementById('approvalTypeFilter').value;
+      const query = document.getElementById('approvalSearch').value.trim().toLowerCase();
+      const rows = pendingApprovals.filter(row => {
+        if (type !== 'all' && row.approvalType !== type) return false;
+        const details = row.approvalType === 'job'
+          ? [row.location, row.complaint, row.action, row.start, row.finish]
+          : [row.type, row.location, row.work, row.from, row.to];
+        return !query || [row.technician, row.id, ...details].join(' ').toLowerCase().includes(query);
+      });
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">${pendingApprovals.length ? 'No pending submissions match these filters.' : 'No pending submissions.'}</td></tr>`;
+        return;
+      }
+      body.innerHTML = rows.map(row => {
+        const isJob = row.approvalType === 'job';
+        const date = isJob ? row.logDate : row.otDate;
+        const details = isJob ? `${row.location || ''} — ${row.complaint || ''}` : `${row.type || 'Overtime'} — ${row.location || ''}: ${row.work || ''}`;
+        const times = isJob ? (row.start || row.finish ? `${row.start || '—'}–${row.finish || '—'}${jobHours(row) == null ? '' : ` (${jobHours(row)} h)`}` : '—')
+          : `${row.from || '—'}–${row.to || '—'} (${calculateHours(row.from, row.to) || 0} h)`;
+        return `<tr>
+          <td><span class="badge ${isJob ? 'bg-info' : 'bg-primary'}">${isJob ? 'Job Log' : 'Overtime'}</span></td>
+          <td>${esc(date || '')}</td>
+          <td>${esc(row.technician)}</td>
+          <td class="approval-details">${esc(details)}</td>
+          <td class="text-nowrap">${esc(times)}</td>
+          <td class="text-end"><button type="button" class="btn btn-outline-info btn-sm" data-approval-type="${row.approvalType}" data-approval-id="${esc(row.id)}"><i class="bi bi-pencil-square me-1"></i>Review</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function approvalHours(start, finish) {
+      if (!/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(start) || !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(finish)) return '';
+      return Number(calculateHours(start, finish));
+    }
+
+    function validApprovalDate(value) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+      if (!match) return false;
+      const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      return date.getFullYear() === Number(match[1]) && date.getMonth() === Number(match[2]) - 1 && date.getDate() === Number(match[3]);
+    }
+
+    function setApprovalFinish(startId, finishId, hours) {
+      const start = document.getElementById(startId).value;
+      const duration = Number(hours);
+      if (!/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(start) || !Number.isFinite(duration) || duration < 0) return;
+      const [hour, minute] = start.split(':').map(Number);
+      const end = (hour * 60 + minute + Math.round(duration * 60)) % 1440;
+      document.getElementById(finishId).value = `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+    }
+
+    function syncApprovalJobHours() {
+      const hours = approvalHours(document.getElementById('approvalJobStart').value, document.getElementById('approvalJobFinish').value);
+      document.getElementById('approvalJobHours').value = hours;
+    }
+    function syncApprovalJobFinish() {
+      const field = document.getElementById('approvalJobHours');
+      const duration = Number(field.value);
+      if (!document.getElementById('approvalJobStart').value || !field.value || !Number.isFinite(duration) || duration < 0 || duration > 10) return;
+      setApprovalFinish('approvalJobStart', 'approvalJobFinish', duration);
+      syncApprovalJobHours();
+    }
+    function syncApprovalOtHours() {
+      const hours = approvalHours(document.getElementById('approvalOtStart').value, document.getElementById('approvalOtFinish').value);
+      document.getElementById('approvalOtHours').value = hours;
+    }
+    function syncApprovalOtFinish() {
+      const field = document.getElementById('approvalOtHours');
+      const duration = Number(field.value);
+      if (!document.getElementById('approvalOtStart').value || !field.value || !Number.isFinite(duration) || duration <= 0 || duration > 24) return;
+      setApprovalFinish('approvalOtStart', 'approvalOtFinish', duration);
+      syncApprovalOtHours();
+    }
+
+    function openApprovalReview(type, id) {
+      const row = pendingApprovals.find(item => item.approvalType === type && String(item.id) === String(id));
+      if (!row) return;
+      document.getElementById('approvalReviewType').value = type;
+      document.getElementById('approvalReviewId').value = id;
+      document.getElementById('approvalReviewMeta').textContent = `Submitted by ${row.technician} · ${type === 'job' ? row.logDate : row.otDate}`;
+      const tech = document.getElementById('approvalTechnician');
+      tech.innerHTML = techNames().map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+      tech.value = normalizeTechName(row.technician);
+      document.getElementById('approvalDate').value = String((type === 'job' ? row.logDate : row.otDate) || '').split('T')[0];
+      document.getElementById('approvalJobFields').classList.toggle('d-none', type !== 'job');
+      document.getElementById('approvalOtFields').classList.toggle('d-none', type !== 'overtime');
+      document.getElementById('approvalReviewError').classList.add('d-none');
+      document.getElementById('approvalRejectionReason').value = '';
+      if (type === 'job') {
+        document.getElementById('approvalJobStart').value = row.start || '';
+        document.getElementById('approvalJobFinish').value = row.finish || '';
+        document.getElementById('approvalJobLocation').value = row.location || '';
+        document.getElementById('approvalJobNotes').value = row.complaint || '';
+        document.getElementById('approvalJobAction').value = row.action || '';
+        syncApprovalJobHours();
+      } else {
+        document.getElementById('approvalOtStart').value = row.from || '';
+        document.getElementById('approvalOtFinish').value = row.to || '';
+        document.getElementById('approvalOtType').value = row.type || '';
+        document.getElementById('approvalOtLocation').value = row.location || '';
+        document.getElementById('approvalOtNotes').value = row.work || '';
+        syncApprovalOtHours();
+      }
+      if (!approvalReviewModal) approvalReviewModal = new bootstrap.Modal(document.getElementById('approvalReviewModal'));
+      approvalReviewModal.show();
+    }
+
+    async function decideApproval(decision) {
+      const type = document.getElementById('approvalReviewType').value;
+      const id = document.getElementById('approvalReviewId').value;
+      const date = document.getElementById('approvalDate').value;
+      const technician = document.getElementById('approvalTechnician').value;
+      const error = document.getElementById('approvalReviewError');
+      const buttons = ['approvalApproveBtn', 'approvalRejectBtn'].map(buttonId => document.getElementById(buttonId));
+      const fail = message => { error.textContent = message; error.classList.remove('d-none'); };
+      error.classList.add('d-none');
+      if (decision === 'approve' && (!technician || !validApprovalDate(date))) {
+        fail('Select a valid technician and date before deciding.');
+        return;
+      }
+      let item;
+      if (decision === 'reject') {
+        item = {};
+      } else if (type === 'job') {
+        const start = document.getElementById('approvalJobStart').value, finish = document.getElementById('approvalJobFinish').value;
+        const enteredHours = document.getElementById('approvalJobHours').value;
+        const hours = approvalHours(start, finish);
+        if ((start || finish) && hours === '') { fail('Enter valid Start and Finish times, or clear both fields.'); return; }
+        if (!start && !finish && enteredHours) { fail('Enter Start and Finish times to save a duration.'); return; }
+        if (hours !== '' && (!enteredHours || !Number.isFinite(Number(enteredHours)) || Number(enteredHours) > 10 || Math.abs(Number(enteredHours) - hours) > 0.01)) { fail('Duration must match the Start and Finish times and not exceed 10 hours.'); return; }
+        if (hours !== '' && hours > 10) { fail('Jobs should not exceed 10 hrs duty time.'); return; }
+        item = { technician, logDate: date, start, finish, location: document.getElementById('approvalJobLocation').value.trim(), complaint: document.getElementById('approvalJobNotes').value.trim(), action: document.getElementById('approvalJobAction').value.trim() };
+      } else if (type === 'overtime') {
+        const from = document.getElementById('approvalOtStart').value, to = document.getElementById('approvalOtFinish').value;
+        const enteredHours = document.getElementById('approvalOtHours').value;
+        const hours = approvalHours(from, to);
+        if (hours === '' || hours <= 0 || hours > 24 || !enteredHours || !Number.isFinite(Number(enteredHours)) || Number(enteredHours) <= 0 || Number(enteredHours) > 24 || Math.abs(Number(enteredHours) - hours) > 0.01) { fail('Enter valid overtime times with a duration greater than 0 and no more than 24 hours.'); return; }
+        item = { technician, otDate: date, from, to, type: document.getElementById('approvalOtType').value.trim(), location: document.getElementById('approvalOtLocation').value.trim(), work: document.getElementById('approvalOtNotes').value.trim() };
+      } else {
+        fail('This approval record is invalid. Refresh the queue and try again.');
+        return;
+      }
+      buttons.forEach(button => { button.disabled = true; });
+      buttons[0].innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Saving…';
+      try {
+        const data = await postAdminBody({ approvalOps: [{ id, type, decision, item, reason: document.getElementById('approvalRejectionReason').value.trim() }] });
+        if (!data.ok || !(data.approvalDone || []).includes(id)) {
+          const reason = data.approvalReasons && data.approvalReasons[id];
+          throw new Error(reason || 'The server did not finalize this submission.');
+        }
+        approvalReviewModal.hide();
+        await loadApprovals();
+        await loadDashboardData();
+        await loadTodayOverview();
+      } catch (err) {
+        fail(`Could not ${decision} this submission: ${err.message}`);
+      } finally {
+        buttons.forEach(button => { button.disabled = false; });
+        buttons[0].innerHTML = '<i class="bi bi-check-circle me-1"></i>Approve';
+      }
     }
 
     // --- Robust Fuzzy Technician Name Normalization ---
@@ -1359,15 +1700,15 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
         const hours = jobHours(r);
         return `
           <tr>
-            <td>${r.logDate || ''}</td>
-            <td><span class="badge bg-secondary">${r.shift || ''}</span></td>
-            <td>${r.wo || '-'}</td>
-            <td><strong>${r.location || ''}</strong></td>
-            <td>${normalizeTechName(r.technician)}</td>
-            <td>${r.complaint || ''}</td>
-            <td><span class="badge ${r.status === 'Completed' ? 'bg-success' : 'bg-warning text-dark'}">${r.status || 'Pending'}</span></td>
+            <td>${esc(r.logDate || '')}</td>
+            <td><span class="badge bg-secondary">${esc(r.shift || '')}</span></td>
+            <td>${esc(r.wo || '-')}</td>
+            <td><strong>${esc(r.location || '')}</strong></td>
+            <td>${esc(normalizeTechName(r.technician))}</td>
+            <td>${esc(r.complaint || '')}</td>
+            <td><span class="badge ${r.status === 'Completed' ? 'bg-success' : 'bg-warning text-dark'}">${esc(r.status || 'Pending')}</span><div class="mt-1">${adminApprovalBadge(r.approval_status)}</div></td>
             <td>${hours == null ? '-' : `${hours} h`}</td>
-            <td><small class="text-muted">${r.action || '-'}</small></td>
+            <td><small class="text-muted">${esc(r.action || '-')}</small></td>
             <td><button class="btn btn-outline-warning btn-sm py-0 px-2" title="Update status" onclick="openAdminJobUpdate('${esc(r.id)}')"><i class="bi bi-pencil-square"></i></button></td>
           </tr>
         `;
@@ -1432,12 +1773,12 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       }
       tbody.innerHTML = displayList.map(r => `
         <tr>
-          <td>${r.cleanDate || ''}</td>
-          <td><strong>${normalizeTechName(r.technician)}</strong></td>
-          <td><span class="badge bg-primary">${r.from || ''} - ${r.to || ''}</span></td>
-          <td>${r.type || ''}</td>
-          <td>${r.location || ''}</td>
-          <td>${r.work || ''}</td>
+          <td>${esc(r.cleanDate || '')}</td>
+          <td><strong>${esc(normalizeTechName(r.technician))}</strong></td>
+          <td><span class="badge bg-primary">${esc(r.from || '')} - ${esc(r.to || '')}</span></td>
+          <td>${esc(r.type || '')}</td>
+          <td>${esc(r.location || '')}</td>
+          <td>${esc(r.work || '')}<div class="mt-1">${adminApprovalBadge(r.approval_status)}</div></td>
         </tr>
       `).join('');
     }

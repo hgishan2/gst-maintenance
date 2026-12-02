@@ -1,13 +1,13 @@
 // Google Apps Script backend: receives daily-log jobs, overtime entries, and utility readings from phones.
 const SECRET = "GST12345";   // must match KEY in config.js
-const SCRIPT_VERSION = "2026-11-15";   // open YOUR_SCRIPT_URL?key=...&action=version to check which version is deployed
+const SCRIPT_VERSION = "2026-12-02-approvals";   // open YOUR_SCRIPT_URL?key=...&action=version to check which version is deployed
 let REASONS = {};                      // why an item was refused: id -> "pin" | "name" | "notfound" | "invalid"
-const COLS = ["id","submittedAt","building","logDate","supervisor","shift","wo","location","complaint","technician","action","category","priority","received","start","finish","materials","status","pending","remarks"];
+const COLS = ["id","submittedAt","building","logDate","supervisor","shift","wo","location","complaint","technician","action","category","priority","received","start","finish","materials","status","pending","remarks","approval_status","reviewed_by","reviewed_at","rejection_reason"];
 const KEEP_BACKUPS = 14;      // how many daily backup copies to keep
 const U_COLS = ["id","submittedAt","technician","date","type","area","meter","account","reading"];
 const DEFAULT_METERS = [["Electricity","Common","21172699","2888542999"],["Electricity","101","21135023","4254023806"],["Electricity","205","21135492","20000282308"],
   ["Water","Common","10W708361","2888542999"],["Water","101","12A009001","4254023806"],["Water","205","12A009016","20000282308"],["Water","Fire Water","110194605","7004047472"]];
-const OT_COLS = ["id","submittedAt","technician","otDate","from","to","type","location","work","otCategoryType"];
+const OT_COLS = ["id","submittedAt","technician","otDate","from","to","type","location","work","otCategoryType","approval_status","reviewed_by","reviewed_at","rejection_reason"];
 const S_COLS = ["id","createdAt","technician","date","location","category","desc","status","updatedAt","start","finish","observations","remarks"];
 
 function tab_(name, cols) {
@@ -64,14 +64,93 @@ function doPost(e) {
     REASONS = {};
     const pins = readLists_().pins, rejected = [];
     const allow = en => { const chk = pinCheck_(pins, en.technician, d.pin); if (chk !== "ok") { rejected.push(en.id); REASONS[en.id] = chk; } return chk === "ok"; };
-    const saved = append_(tab_("Logs", COLS), COLS, (d.entries || []).filter(allow));
-    const savedOt = append_(tab_("Overtime", OT_COLS), OT_COLS, (d.overtime || []).filter(allow));
+    const pending = item => Object.assign({}, item, { approval_status: "pending", reviewed_by: "", reviewed_at: "", rejection_reason: "" });
+    const saved = append_(tab_("Logs", COLS), COLS, (d.entries || []).filter(allow).map(pending));
+    const savedOt = append_(tab_("Overtime", OT_COLS), OT_COLS, (d.overtime || []).filter(allow).map(pending));
     const savedU = append_(tab_("Readings", U_COLS), U_COLS, (d.readings || []).filter(allow));
     const sres = applySchedOps_(d.schedOps, d, pins);
     const tres = applyTechOps_(d.techOps, d);
     const lres = applyLogOps_(d.logOps, d, pins);
-    return out_({ ok: true, saved: saved, savedOt: savedOt, savedU: savedU, rejected: rejected, schedDone: sres.done, schedRejected: sres.rejected, techDone: tres.done, techRejected: tres.rejected, logDone: lres.done, logRejected: lres.rejected, reasons: REASONS });
+    const apres = applyApprovalOps_(d.approvalOps, d);
+    return out_({ ok: true, saved: saved, savedOt: savedOt, savedU: savedU, rejected: rejected, schedDone: sres.done, schedRejected: sres.rejected, techDone: tres.done, techRejected: tres.rejected, logDone: lres.done, logRejected: lres.rejected, approvalDone: apres.done, approvalRejected: apres.rejected, approvalReasons: apres.reasons, reasons: REASONS });
   } finally { lock.releaseLock(); }
+}
+
+function validDate_(value) {
+  const date = String(value || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(date + "T00:00:00Z");
+  return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+function validTime_(value) { return /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(String(value || "")); }
+
+// Admin-only finalization of pending job and overtime entries.
+function applyApprovalOps_(ops, d) {
+  const done = [], rejected = [], reasons = {};
+  if (!ops || !ops.length) return { done: done, rejected: rejected, reasons: reasons };
+  if (!d.apin || !adminOk_(d.apin)) {
+    ops.forEach(op => { const id = String(op && op.id || ""); if (id) { rejected.push(id); reasons[id] = "admin PIN required"; } });
+    return { done: done, rejected: rejected, reasons: reasons };
+  }
+  const technicians = readLists_().technicians;
+  const sheets = { job: { name: "Logs", cols: COLS, date: "logDate" }, overtime: { name: "Overtime", cols: OT_COLS, date: "otDate" } };
+  const editable = {
+    job: ["technician", "logDate", "start", "finish", "location", "complaint", "action"],
+    overtime: ["technician", "otDate", "from", "to", "type", "location", "work"]
+  };
+  ops.forEach(op => {
+    const id = String(op && op.id || ""), type = String(op && op.type || ""), decision = String(op && op.decision || "");
+    const cfg = sheets[type];
+    if (!id || !cfg || ["approve", "reject"].indexOf(decision) < 0) {
+      if (id) { rejected.push(id); reasons[id] = "invalid"; }
+      return;
+    }
+    const sh = tab_(cfg.name, cfg.cols), last = sh.getLastRow();
+    const ids = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(row => String(row[0])) : [];
+    const pos = ids.indexOf(id);
+    if (pos < 0) { rejected.push(id); reasons[id] = "notfound"; return; }
+    const rowNo = pos + 2, row = sh.getRange(rowNo, 1, 1, cfg.cols.length).getValues()[0];
+    const statusIndex = cfg.cols.indexOf("approval_status");
+    if (String(row[statusIndex] || "").toLowerCase() !== "pending") {
+      rejected.push(id); reasons[id] = "not pending"; return;
+    }
+    const item = op.item || {}, updated = row.slice();
+    if (decision === "approve") {
+      let invalid = "";
+      editable[type].forEach(field => {
+        if (item[field] === undefined) return;
+        const value = String(item[field] == null ? "" : item[field]).trim();
+        if (field === "technician") {
+          const canonical = technicians.find(name => normName_(name) === normName_(value));
+          if (!canonical) invalid = "technician";
+          else updated[cfg.cols.indexOf(field)] = canonical;
+        } else if (field === cfg.date) {
+          if (!validDate_(value)) invalid = "date";
+          else updated[cfg.cols.indexOf(field)] = value;
+        } else if (["start", "finish", "from", "to"].indexOf(field) >= 0) {
+          if (value && !validTime_(value)) invalid = "time";
+          else updated[cfg.cols.indexOf(field)] = value;
+        } else updated[cfg.cols.indexOf(field)] = value;
+      });
+      if (!invalid && type === "job") {
+        const start = String(updated[cfg.cols.indexOf("start")] || ""), finish = String(updated[cfg.cols.indexOf("finish")] || "");
+        if (start && finish && (!validTime_(start) || !validTime_(finish) || workHours_(start, finish) > 10)) invalid = "job duration exceeds 10 hours or contains invalid times";
+      }
+      if (!invalid && type === "overtime") {
+        const from = String(updated[cfg.cols.indexOf("from")] || ""), to = String(updated[cfg.cols.indexOf("to")] || "");
+        if (!validTime_(from) || !validTime_(to)) invalid = "valid overtime start and finish times are required";
+      }
+      if (invalid) { rejected.push(id); reasons[id] = invalid; return; }
+    }
+    const now = new Date().toISOString();
+    updated[statusIndex] = decision === "approve" ? "approved" : "rejected";
+    updated[cfg.cols.indexOf("reviewed_by")] = "Admin";
+    updated[cfg.cols.indexOf("reviewed_at")] = now;
+    updated[cfg.cols.indexOf("rejection_reason")] = decision === "reject" ? String(op.reason || "").trim() : "";
+    sh.getRange(rowNo, 1, 1, cfg.cols.length).setNumberFormat("@").setValues([updated.map(value => String(value == null ? "" : value))]);
+    done.push(id);
+  });
+  return { done: done, rejected: rejected, reasons: reasons };
 }
 
 // ---- Schedules: admin can assign to anyone (apin); a technician can only change their own (name + PIN) ----
@@ -414,6 +493,10 @@ function doGet(e) {
     return out_({ ok: true, rows: l.technicians.map(n => ({ name: n, hasPin: !!l.pins[n], empCode: (l.profiles[n] || {}).empCode || "", designation: (l.profiles[n] || {}).designation || "" })) });
   }
   if (p.action === "allschedules") return out_({ ok: true, rows: read_("Schedules", S_COLS, {}) });
+  if (p.action === "approvals") {
+    const pending = r => String(r.approval_status || "approved").toLowerCase() === "pending";
+    return out_({ ok: true, logs: read_("Logs", COLS, {}).filter(pending), overtime: read_("Overtime", OT_COLS, {}).filter(pending) });
+  }
   if (p.action === "readings") return out_({ ok: true, rows: read_("Readings", U_COLS, p) });
   if (p.action === "overtime") return out_({ ok: true, rows: read_("Overtime", OT_COLS, p) });
   return out_({ ok: true, rows: read_("Logs", COLS, p) });

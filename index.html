@@ -200,6 +200,33 @@
     .alert-info{background:rgba(53,197,244,.1)!important;border-color:rgba(53,197,244,.26)!important;border-left-color:var(--status-blue)!important;color:var(--status-blue)!important}
     .form-module .seg button.on[data-v="Completed"]{color:var(--status-green);background:rgba(66,214,164,.12);box-shadow:inset 0 0 0 1px rgba(66,214,164,.28)}
     .form-module .seg button.on[data-v="Pending"],.form-module .seg button.on[data-v="On Hold"]{color:var(--status-amber);background:rgba(255,191,91,.12);box-shadow:inset 0 0 0 1px rgba(255,191,91,.28)}
+    #performanceToggle{flex:none;padding:2px;gap:2px;border-radius:10px}
+    #performanceToggle button{min-height:32px;padding:5px 9px;font-size:.7rem;white-space:nowrap;border-radius:8px}
+    .performance-body{display:flex;align-items:center;gap:16px}
+    .performance-rings{display:flex;align-items:center;justify-content:center;gap:8px;flex:none}
+    .performance-ring{position:relative;width:84px;height:84px;flex:none}
+    .performance-ring svg{display:block;width:100%;height:100%}
+    .performance-ring .ring-bg,.performance-ring .ring-arc{stroke-width:8}
+    .performance-ring .ring-arc{stroke:var(--accent-green)}
+    .performance-ring .hours-arc{stroke:var(--accent-blue)}
+    .performance-ring-value{max-width:68px;font-size:.82rem;overflow:hidden;text-overflow:ellipsis}
+    .performance-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;flex:1;min-width:0}
+    .performance-metric{min-width:0;padding:8px 7px;border:1px solid #294563;border-radius:10px;background:#0b1c31}
+    .performance-metric small{display:block;color:#9bb2cd;font-size:.68rem;white-space:nowrap}
+    .performance-metric strong{display:block;font-size:1.05rem;line-height:1.2}
+    .performance-metric .metric-done{color:var(--status-green)}
+    .performance-metric .metric-pending{color:var(--status-amber)}
+    .performance-metric .metric-hours{color:#eef6ff}
+    .performance-metric .metric-overtime{color:#8eafff}
+    @media(max-width:767.98px){
+      .performance-header{flex-wrap:wrap}
+      #performanceToggle{width:100%}
+      #performanceToggle button{flex:1;padding-inline:4px}
+      .performance-body{flex-direction:column;align-items:stretch;gap:10px}
+      .performance-rings{gap:14px}
+      .performance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media(max-width:359.98px){.performance-ring{width:78px;height:78px}.performance-rings{gap:10px}.performance-metric{padding:7px 6px}}
     @media(max-width:767.98px){#appContent{width:calc(100% - 24px);margin-top:14px!important}#appContent>.tech-welcome{padding:16px!important}#dashboardView .card.p-3,#formsView .card.p-3{padding:15px!important}#dashboardView .nav-card{min-height:120px;padding:14px!important}#bottomNav{width:calc(100% - 12px);bottom:calc(6px + env(safe-area-inset-bottom))}#toastBox{bottom:calc(78px + env(safe-area-inset-bottom))}}
     @media(max-width:430px){.navbar .container-fluid{padding-inline:10px!important}.navbar-brand{gap:8px!important}.navbar-brand .fw-bold{font-size:.84rem!important}.navbar-brand small{font-size:.58rem!important}.navbar .d-flex{gap:5px!important}#syncBadge{font-size:.65rem!important;padding-inline:6px!important}#logoutBtn{font-size:.68rem!important;padding:6px 8px!important}#appContent{width:calc(100% - 20px)}#dashboardView .card.p-3,#formsView .card.p-3{padding:13px!important}#dashboardView .nav-card{min-height:114px;padding:12px!important}#dashboardView .nav-card h6{font-size:.84rem}#dashboardView .nav-card small{font-size:.68rem}.form-module .job-time-row>[class*="col-"]{width:100%}.form-module .seg{top:64px}.form-control,.form-select{font-size:16px}}
     @media(max-width:359.98px){.navbar .container-fluid{flex-wrap:wrap;gap:4px!important}.navbar-brand{width:100%;margin-right:0}.navbar .container-fluid>.d-flex{width:100%;justify-content:space-between}#activeTechDisplay{font-size:1.15rem!important}.navbar-brand .fw-bold{font-size:.78rem!important}#syncBadge{font-size:.59rem!important}#logoutBtn{padding-inline:5px!important}#dashboardView .rec-sum{gap:4px}#dashboardView .rec-sum div{padding:7px 3px}.form-module .seg{top:104px}.form-module .seg button{font-size:12px}}
@@ -382,24 +409,35 @@
         </div>
       </div>
 
-      <!-- My Day Summary -->
+      <!-- My Performance Summary -->
       <div class="card p-3 mb-3 shadow-sm">
-        <div class="d-flex justify-content-between align-items-center mb-2 border-bottom border-secondary pb-2">
-          <h6 class="text-info fw-bold m-0"><svg class="ic me-2" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 17v-3M12 17v-5M15 17v-2"/></svg>My Day</h6>
-          <span id="myDayDate" class="badge bg-secondary"></span>
-        </div>
-        <div class="d-flex align-items-center gap-3 mb-2">
-          <div style="position:relative;width:96px;height:96px;flex:none"><svg viewBox="0 0 96 96" width="96" height="96"><circle class="ring-bg" cx="48" cy="48" r="38"/><circle id="ringArc" class="ring-arc" cx="48" cy="48" r="38" stroke-dasharray="0 238.8" transform="rotate(-90 48 48)"/></svg>
-            <div class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center"><span id="ringText" class="fw-bold fs-5 lh-1">0</span><small class="text-muted">done</small></div></div>
-          <div class="flex-fill" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-            <div class="border border-secondary rounded p-2"><small class="text-muted d-block">Jobs</small><span id="myDayTotal" class="fw-bold fs-5">0</span></div>
-            <div class="border border-secondary rounded p-2"><small class="text-muted d-block">Done</small><span id="myDayDone" class="fw-bold fs-5 text-success">0</span></div>
-            <div class="border border-secondary rounded p-2"><small class="text-muted d-block">Pending</small><span id="myDayPending" class="fw-bold fs-5 text-warning">0</span></div>
-            <div class="border border-secondary rounded p-2"><small class="text-muted d-block">OT hrs</small><span id="myDayOtHrs" class="fw-bold fs-5" style="color:var(--accent)">0</span></div>
+        <div class="performance-header d-flex justify-content-between align-items-center gap-2 mb-2 border-bottom border-secondary pb-2">
+          <h6 class="text-info fw-bold m-0"><svg class="ic me-2" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 17v-3M12 17v-5M15 17v-2"/></svg>My Performance</h6>
+          <div id="performanceToggle" class="seg" role="group" aria-label="Performance timeframe">
+            <button type="button" class="on" data-range="today" aria-pressed="true" onclick="setPerformanceRange('today')">Today</button>
+            <button type="button" data-range="yesterday" aria-pressed="false" onclick="setPerformanceRange('yesterday')">Yesterday</button>
+            <button type="button" data-range="week" aria-pressed="false" onclick="setPerformanceRange('week')">Week</button>
+            <button type="button" data-range="month" aria-pressed="false" onclick="setPerformanceRange('month')">Month</button>
           </div>
         </div>
-        <div id="myDayJobs" class="small"></div>
-        <div id="myDayOt" class="small"></div>
+        <div class="performance-body">
+          <div class="performance-rings">
+            <div class="performance-ring">
+              <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="ring-bg" cx="48" cy="48" r="38"/><circle id="jobsRingArc" class="ring-arc" cx="48" cy="48" r="38" stroke-dasharray="0 238.8" transform="rotate(-90 48 48)"/></svg>
+              <div class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center"><span id="jobsRingText" class="performance-ring-value fw-bold lh-1">0/0</span><small class="text-muted">Jobs</small></div>
+            </div>
+            <div class="performance-ring">
+              <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="ring-bg" cx="48" cy="48" r="38"/><circle id="hoursRingArc" class="ring-arc hours-arc" cx="48" cy="48" r="38" stroke-dasharray="0 238.8" transform="rotate(-90 48 48)"/></svg>
+              <div class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center"><span id="hoursRingText" class="performance-ring-value fw-bold lh-1">0h</span><small class="text-muted">Job Hrs.</small></div>
+            </div>
+          </div>
+          <div class="performance-metrics">
+            <div class="performance-metric"><small>Done</small><strong id="myDayDone" class="metric-done">0</strong></div>
+            <div class="performance-metric"><small>Pending</small><strong id="myDayPending" class="metric-pending">0</strong></div>
+            <div class="performance-metric"><small>Job Hrs.</small><strong id="myDayJobHrs" class="metric-hours">0</strong></div>
+            <div class="performance-metric"><small>OT Hrs.</small><strong id="myDayOtHrs" class="metric-overtime">0</strong></div>
+          </div>
+        </div>
       </div>
 
       <!-- My Open Jobs -->
@@ -519,6 +557,7 @@
                 <input type="time" id="finish" class="form-control form-control-sm">
               </div>
             </div>
+            <div id="jobDurationError" class="alert alert-danger d-none py-2 small" role="alert" aria-live="polite">Jobs should not exceed 10 hrs duty time.</div>
 
             <div class="mb-2">
               <label class="form-label small mb-1">Materials Used</label>
@@ -774,6 +813,7 @@
         document.getElementById('dlgTitle').textContent = o.title || '';
         document.getElementById('dlgMsg').textContent = o.message || '';
         const inp = document.getElementById('dlgInput');
+        enableTextAssistance(inp);
         inp.classList.toggle('d-none', !o.input);
         if (o.input) { inp.type = o.input; inp.value = o.value || ''; }
         const yes = document.getElementById('dlgYes'), no = document.getElementById('dlgNo');
@@ -845,6 +885,22 @@
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const normName = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase();
     const todayStr = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+    function enableTextAssistance(field) {
+      if (!field.matches('textarea, input[type="text"]')) return;
+      if (/pin|search/i.test(field.id)) {
+        field.setAttribute('spellcheck', 'false');
+        field.setAttribute('autocorrect', 'off');
+        field.setAttribute('autocapitalize', 'none');
+        return;
+      }
+      field.setAttribute('spellcheck', 'true');
+      field.setAttribute('autocorrect', 'on');
+      field.setAttribute('autocapitalize', 'sentences');
+    }
+    document.querySelectorAll('textarea, input:not([type]), input[type="text"]').forEach(enableTextAssistance);
+    document.addEventListener('focusin', e => {
+      if (e.target instanceof HTMLElement) enableTextAssistance(e.target);
+    });
 
     // ---------- offline support: service worker ----------
     if ('serviceWorker' in navigator) {
@@ -859,6 +915,11 @@
       enhanceSeg('status');
       enhanceSeg('juStatus');
       enhanceSeg('otCategoryType');
+      ['start', 'finish'].forEach(id => {
+        const field = document.getElementById(id);
+        field.addEventListener('input', validateJobDuration);
+        field.addEventListener('change', validateJobDuration);
+      });
       refreshTechList();
       refreshMeters();
       checkSession();
@@ -1131,6 +1192,12 @@
       const day = v => esc(String(v || '').split('T')[0]);
       const titles = { job: 'My job logs', overtime: 'My overtime', utility: 'My meter readings' };
       const stat = (n, l) => `<div><b>${n}</b><span>${l}</span></div>`;
+      const approvalBadge = status => {
+        const value = String(status || 'approved').toLowerCase();
+        const styles = { pending: ['bg-warning', 'Pending approval'], approved: ['bg-success', 'Approved'], rejected: ['bg-danger', 'Rejected'] };
+        const [style, label] = styles[value] || styles.approved;
+        return `<span class="badge ${style}">${label}</span>`;
+      };
       let sum = '', rows = '';
       if (mod === 'job') {
         const done = d.logs.filter(l => l.status === 'Completed').length;
@@ -1139,19 +1206,21 @@
           const st = j.status || 'Pending', cls = st === 'Completed' ? 'bg-success' : 'bg-warning text-dark';
           const meta = [day(j.logDate), esc(j.shift), esc(j.category), j.priority && j.priority !== 'Normal' ? esc(j.priority) : '', j.wo ? 'WO ' + esc(j.wo) : ''].filter(Boolean).join(' &middot; ');
           const tm = (j.start || j.finish) ? `${esc(j.start || '?')} - ${esc(j.finish || '?')}` : '';
-          return `<div class="rec-row"><div class="d-flex justify-content-between align-items-center"><span class="fw-bold">${esc(j.location)}${U(j.id)}</span><span class="badge ${cls}">${esc(st)}</span></div>
+          return `<div class="rec-row"><div class="d-flex justify-content-between align-items-center gap-2"><span class="fw-bold">${esc(j.location)}${U(j.id)}</span><span class="d-flex flex-wrap justify-content-end gap-1"><span class="badge ${cls}">${esc(st)}</span>${approvalBadge(j.approval_status)}</span></div>
             <small class="text-muted d-block">${meta}</small><small class="d-block">${esc(j.complaint)}</small>
             ${j.action ? `<small class="text-muted d-block">Action: ${esc(j.action)}</small>` : ''}
             ${j.materials ? `<small class="text-muted d-block">Materials: ${esc(j.materials)}</small>` : ''}
             ${j.pending ? `<small class="text-warning d-block">Reason: ${esc(j.pending)}</small>` : ''}
+            ${String(j.approval_status).toLowerCase() === 'rejected' && j.rejection_reason ? `<small class="text-danger d-block">Rejection: ${esc(j.rejection_reason)}</small>` : ''}
             ${tm ? `<small class="text-muted d-block">Time: ${tm}</small>` : ''}</div>`;
         }).join('');
       } else if (mod === 'overtime') {
         const hrs = Math.round(d.overtime.reduce((t, o) => t + otHours(o.from, o.to), 0) * 100) / 100;
         sum = stat(d.overtime.length, 'Entries') + stat(hrs, 'Total hours');
-        rows = d.overtime.map(o => `<div class="rec-row"><div class="d-flex justify-content-between align-items-center"><span class="fw-bold">${day(o.otDate)} &middot; ${esc(o.from)} - ${esc(o.to)}${U(o.id)}</span><span class="badge bg-secondary">${otHours(o.from, o.to)} h</span></div>
+        rows = d.overtime.map(o => `<div class="rec-row"><div class="d-flex justify-content-between align-items-center gap-2"><span class="fw-bold">${day(o.otDate)} &middot; ${esc(o.from)} - ${esc(o.to)}${U(o.id)}</span><span class="d-flex flex-wrap justify-content-end gap-1"><span class="badge bg-secondary">${otHours(o.from, o.to)} h</span>${approvalBadge(o.approval_status)}</span></div>
             <small class="text-muted d-block">${[esc(o.type), esc(o.otCategoryType), esc(o.location)].filter(Boolean).join(' &middot; ')}</small>
-            ${o.work ? `<small class="d-block">${esc(o.work)}</small>` : ''}</div>`).join('');
+            ${o.work ? `<small class="d-block">${esc(o.work)}</small>` : ''}
+            ${String(o.approval_status).toLowerCase() === 'rejected' && o.rejection_reason ? `<small class="text-danger d-block">Rejection: ${esc(o.rejection_reason)}</small>` : ''}</div>`).join('');
       } else {
         const ele = d.readings.filter(r => r.type === 'Electricity').length;
         sum = stat(d.readings.length, 'Readings') + stat(ele, 'Electricity') + stat(d.readings.length - ele, 'Water');
@@ -1282,12 +1351,36 @@
       checkSession();
     }
 
-    // ---------- My Day: today's own jobs + overtime (server copy cached on the phone, plus anything not yet synced) ----------
+    // ---------- My Performance: timeframe-filtered jobs and overtime from cache and the offline queue ----------
+    let performanceRange = 'today';
+
+    function performanceDateRange(range) {
+      const current = new Date();
+      const today = todayStr();
+      const start = new Date(current.getFullYear(), current.getMonth(), current.getDate());
+      if (range === 'yesterday') start.setDate(start.getDate() - 1);
+      else if (range === 'week') start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      else if (range === 'month') start.setDate(1);
+      const from = dayStr(start);
+      return { from: from, to: range === 'yesterday' ? from : today };
+    }
+
+    function setPerformanceRange(range) {
+      if (!['today', 'yesterday', 'week', 'month'].includes(range)) return;
+      performanceRange = range;
+      document.querySelectorAll('#performanceToggle button').forEach(button => {
+        const active = button.dataset.range === range;
+        button.classList.toggle('on', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      renderMyDay();
+    }
+
     function getDayCache() {
       const user = localStorage.getItem("tech_name"), date = todayStr();
       try {
         const c = JSON.parse(localStorage.getItem("day_cache") || "{}");
-        if (c.user === user && c.date === date) return { user, date, logs: c.logs || [], overtime: c.overtime || [] };
+        if (c.user === user && Array.isArray(c.logs)) return { user, date, logs: c.logs, overtime: Array.isArray(c.overtime) ? c.overtime : [] };
       } catch (e) {}
       return { user, date, logs: [], overtime: [] };
     }
@@ -1310,60 +1403,71 @@
       return Math.round((diff / 60) * 100) / 100;
     }
 
+    function regularJobHours(job) {
+      const start = String(job.start || job.received || '').trim();
+      const finish = String(job.finish || '').trim();
+      if (!/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(start) || !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(finish)) return 0;
+      const duration = otHours(start, finish);
+      return duration <= 16 ? duration : 0;
+    }
+
     function renderMyDay() {
       const user = localStorage.getItem("tech_name");
-      if (!user || !document.getElementById('myDayJobs')) return;
-      const today = todayStr(), c = getDayCache(), queued = getQueue();
-      const unsynced = new Set(queued.filter(q => q.type === 'job' || q.type === 'overtime').map(q => q.payload.id));
-      let logs = c.logs.slice(), ot = c.overtime.slice();
+      if (!user || !document.getElementById('jobsRingArc')) return;
+      const period = performanceDateRange(performanceRange), c = getDayCache(), records = getRecCache(), queued = getQueue();
+      const mergeById = (rows, key) => {
+        const merged = new Map();
+        rows.forEach(row => {
+          const id = row.id || `${row[key]}|${row.submittedAt || ''}|${row.location || ''}`;
+          merged.set(id, row);
+        });
+        return Array.from(merged.values());
+      };
+      const inPeriod = date => {
+        const cleanDate = String(date || '').split('T')[0];
+        return cleanDate >= period.from && cleanDate <= period.to;
+      };
+      let logs = mergeById([...(records.logs || []), ...c.logs], 'logDate');
+      let ot = mergeById([...(records.overtime || []), ...c.overtime], 'otDate');
 
-      queued.forEach(q => {                              // entries saved offline and not yet on the server
+      queued.forEach(q => {
         const p = q.payload;
+        if (q.type === 'logupd') {
+          const job = logs.find(x => x.id === p.id);
+          if (job) Object.assign(job, p.updates);
+          return;
+        }
         if (normName(p.technician) !== normName(user)) return;
-        if (q.type === 'job' && p.logDate === today && !logs.some(x => x.id === p.id)) logs.push(p);
-        if (q.type === 'overtime' && p.otDate === today && !ot.some(x => x.id === p.id)) ot.push(p);
+        if (q.type === 'job' && inPeriod(p.logDate) && !logs.some(x => x.id === p.id)) logs.push(p);
+        if (q.type === 'overtime' && inPeriod(p.otDate) && !ot.some(x => x.id === p.id)) ot.push(p);
       });
+      logs = logs.filter(l => inPeriod(l.logDate));
+      ot = ot.filter(o => inPeriod(o.otDate));
 
-      const slots = new Map();                           // re-submitting the same time slot replaces the earlier one
+      const slots = new Map();
       ot.forEach(o => {
-        const k = o.from + '|' + o.to, prev = slots.get(k);
+        const k = [String(o.otDate).split('T')[0], o.from, o.to].join('|'), prev = slots.get(k);
         if (!prev || String(o.submittedAt) >= String(prev.submittedAt)) slots.set(k, o);
       });
-      ot = Array.from(slots.values()).sort((a, b) => String(a.from).localeCompare(String(b.from)));
-      logs.sort((a, b) => String(a.submittedAt).localeCompare(String(b.submittedAt)));
+      ot = Array.from(slots.values());
 
       const done = logs.filter(l => l.status === 'Completed').length;
-      const hours = Math.round(ot.reduce((sum, o) => sum + otHours(o.from, o.to), 0) * 100) / 100;
+      const jobHours = Math.round(logs.reduce((sum, l) => sum + regularJobHours(l), 0) * 100) / 100;
+      const overtimeHours = Math.round(ot.reduce((sum, o) => sum + otHours(o.from, o.to), 0) * 100) / 100;
+      const targetDays = Math.floor((new Date(period.to) - new Date(period.from)) / 86400000) + 1;
+      const targetHours = Math.max(1, targetDays) * 8;
+      const arcLength = 238.8;
+      const jobsProgress = logs.length ? Math.min(done / logs.length, 1) : 0;
+      const hoursProgress = Math.min(jobHours / targetHours, 1);
 
-      document.getElementById('myDayDate').textContent = today;
-      document.getElementById('myDayTotal').textContent = logs.length;
       document.getElementById('myDayDone').textContent = done;
       document.getElementById('myDayPending').textContent = logs.length - done;
-      document.getElementById('myDayOtHrs').textContent = hours;
-      const ring = document.getElementById('ringArc');
-      if (ring) {
-        ring.setAttribute('stroke-dasharray', (logs.length ? (done / logs.length * 238.8).toFixed(1) : 0) + ' 238.8');
-        document.getElementById('ringText').textContent = logs.length ? done + '/' + logs.length : '0';
-      }
-
-      const badge = s => `<span class="badge ${s === 'Completed' ? 'bg-success' : 'bg-warning text-dark'}">${esc(s || 'Pending')}</span>`;
-      const notSynced = id => unsynced.has(id) ? ' <span class="badge bg-secondary">Not synced</span>' : '';
-
-      document.getElementById('myDayJobs').innerHTML = logs.length
-        ? `<div class="text-muted fw-semibold mb-1">Jobs today</div>` + logs.map(l => `
-            <div class="border-bottom border-secondary pb-1 mb-1">
-              <div class="d-flex justify-content-between"><span class="fw-bold">${esc(l.location)}</span><span>${badge(l.status)}${notSynced(l.id)}</span></div>
-              <small class="text-muted d-block text-truncate">${esc(l.complaint)}</small>
-            </div>`).join('')
-        : '<p class="text-muted mb-1">No jobs logged yet today.</p>';
-
-      document.getElementById('myDayOt').innerHTML = ot.length
-        ? `<div class="text-muted fw-semibold mt-2 mb-1">Overtime today</div>` + ot.map(o => `
-            <div class="border-bottom border-secondary pb-1 mb-1">
-              <div class="d-flex justify-content-between"><span class="fw-bold">${esc(o.from)} - ${esc(o.to)} (${otHours(o.from, o.to)} h)</span><span>${esc(o.otCategoryType || 'N')}${notSynced(o.id)}</span></div>
-              <small class="text-muted d-block text-truncate">${esc(o.location)}${o.work ? ' - ' + esc(o.work) : ''}</small>
-            </div>`).join('')
-        : '';
+      document.getElementById('myDayJobHrs').textContent = jobHours + 'h';
+      document.getElementById('myDayOtHrs').textContent = overtimeHours + 'h';
+      document.getElementById('jobsRingArc').setAttribute('stroke-dasharray', (jobsProgress * arcLength).toFixed(1) + ' ' + arcLength);
+      document.getElementById('jobsRingText').textContent = done + '/' + logs.length;
+      document.getElementById('hoursRingArc').setAttribute('stroke-dasharray', (hoursProgress * arcLength).toFixed(1) + ' ' + arcLength);
+      document.getElementById('hoursRingText').textContent = jobHours + '/' + targetHours + 'h';
       renderMyOpen();
     }
 
@@ -1376,12 +1480,32 @@
         const res = await fetchWithTimeout(url, 10000);
         const data = await res.json();
         if (data.ok && Array.isArray(data.logs)) {
-          saveDayCache({ user: user, date: date, logs: data.logs, overtime: data.overtime || [] });
+          const cached = getDayCache();
+          const merge = (current, latest, key) => {
+            const rows = new Map();
+            current.concat(latest || []).forEach(row => {
+              const id = row.id || `${row[key]}|${row.submittedAt || ''}|${row.location || ''}`;
+              rows.set(id, row);
+            });
+            return Array.from(rows.values());
+          };
+          saveDayCache({ user: user, date: date, logs: merge(cached.logs, data.logs, 'logDate'), overtime: merge(cached.overtime, data.overtime, 'otDate') });
           saveOpenCache(data.open || []);
           getQueue().filter(q => q.type === 'logupd').forEach(q => applyLocalJobUpdate(q.payload.id, q.payload.updates));   // unsent updates stay visible
           renderMyDay();
         }
       } catch (e) { /* offline: keep what is cached */ }
+      try {
+        const from = [date.slice(0, 7) + '-01', performanceDateRange('week').from, performanceDateRange('yesterday').from].sort()[0];
+        const url = `${CONFIG.SCRIPT_URL}?key=${encodeURIComponent(CONFIG.KEY)}&action=myrecords&name=${encodeURIComponent(user)}&pin=${encodeURIComponent(pin)}&from=${from}&to=${date}`;
+        const res = await fetchWithTimeout(url, 15000);
+        const data = await res.json();
+        if (data.ok && Array.isArray(data.logs) && Array.isArray(data.overtime)) {
+          saveDayCache({ user: user, date: date, logs: data.logs, overtime: data.overtime });
+          getQueue().filter(q => q.type === 'logupd').forEach(q => applyLocalJobUpdate(q.payload.id, q.payload.updates));
+          renderMyDay();
+        }
+      } catch (e) { /* offline: keep the available cached records */ }
     }
 
     // ---------- My Open Jobs: finish a Pending / On Hold job later ----------
@@ -1829,8 +1953,33 @@
     // ---------- FORM SUBMISSIONS WITH DOUBLE-CLICK PROTECTION ----------
     const wasStored = (data, listName, id) => !!(data && data.ok && (data[listName] || []).indexOf(id) >= 0);
 
+    function validateJobDuration() {
+      const start = document.getElementById('start').value;
+      const finish = document.getElementById('finish').value;
+      const error = document.getElementById('jobDurationError');
+      const fields = [document.getElementById('start'), document.getElementById('finish')];
+      const timePattern = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
+      const validTimes = timePattern.test(start) && timePattern.test(finish);
+      let duration = 0;
+      if (validTimes) {
+        const [startHour, startMinute] = start.split(':').map(Number);
+        const [finishHour, finishMinute] = finish.split(':').map(Number);
+        let minutes = (finishHour * 60 + finishMinute) - (startHour * 60 + startMinute);
+        if (minutes < 0) minutes += 24 * 60;
+        duration = minutes / 60;
+      }
+      const exceedsLimit = validTimes && duration > 10;
+      error.classList.toggle('d-none', !exceedsLimit);
+      fields.forEach(field => {
+        if (exceedsLimit) field.setAttribute('aria-invalid', 'true');
+        else field.removeAttribute('aria-invalid');
+      });
+      return !exceedsLimit;
+    }
+
     async function handleJobSubmit(e) {
       e.preventDefault();
+      if (!validateJobDuration()) return;
       const btn = document.getElementById('jobSubmitBtn');
       btn.disabled = true;
       btn.innerHTML = '<svg class="ic me-1" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3v3.5a4 4 0 0 0 1.6 3.2L12 12l-2.4 2.3A4 4 0 0 0 8 17.5V21M16 3v3.5a4 4 0 0 1-1.6 3.2L12 12l2.4 2.3a4 4 0 0 1 1.6 3.2V21"/></svg>Saving...';
@@ -1848,6 +1997,7 @@
         location: document.getElementById('location').value,
         complaint: document.getElementById('complaint').value,
         technician: tech,
+        approval_status: 'pending',
         action: document.getElementById('action').value,
         category: document.getElementById('category').value,
         priority: document.getElementById('priority').value,
@@ -1868,7 +2018,7 @@
       try {
         if (!navigator.onLine) {
           addToQueue('job', entry);
-          alert("Offline Mode: Job entry saved locally!");
+          alert("Offline Mode: Job entry saved locally and pending admin approval.");
           finish();
           return;
         }
@@ -1877,7 +2027,7 @@
         const data = await res.json();
         if (wasStored(data, 'saved', entry.id)) {
           cacheAddDay('job', entry);
-          alert("Job entry logged successfully!");
+          alert("Job entry submitted for admin approval.");
         } else {
           addToQueue('job', entry);
           alert(data && data.ok ? "The server did not accept this entry (name/PIN not recognised). It is kept on this phone and will retry. Tell your supervisor if this repeats." : "Saved locally to sync automatically.");
@@ -1986,6 +2136,7 @@
         id: "OT-" + Date.now(),
         submittedAt: new Date().toISOString(),
         technician: tech,
+        approval_status: 'pending',
         otDate: otDate,
         from: from,
         to: to,
@@ -2008,7 +2159,7 @@
       try {
         if (!navigator.onLine) {
           addToQueue('overtime', ot);
-          alert("Offline Mode: Overtime entry saved/updated locally!");
+          alert("Offline Mode: Overtime entry saved locally and pending admin approval.");
           finish();
           return;
         }
@@ -2017,7 +2168,7 @@
         const data = await res.json();
         if (wasStored(data, 'savedOt', ot.id)) {
           cacheAddDay('overtime', ot);
-          alert("Overtime logged/updated successfully!");
+          alert("Overtime submitted for admin approval.");
         } else {
           addToQueue('overtime', ot);
           alert(data && data.ok ? "The server did not accept this overtime entry (name/PIN not recognised). It is kept on this phone and will retry." : "Saved locally.");
