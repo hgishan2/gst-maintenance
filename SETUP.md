@@ -16,4 +16,6 @@
    - Performance dashboard: jobs, completion %, total and average job hours per technician, and overtime entries
    - Job Logs: duration per job; Insights: selected-period total job hours and per-technician totals and averages
 
-New technician job logs and overtime submissions remain **Pending approval** until an admin approves or rejects them. Approval status and review metadata are stored in the Logs and Overtime sheets; the new columns are added automatically when the updated Apps Script first accesses each sheet. Existing records without an approval status are treated as already approved.
+New technician job logs and overtime submissions remain **Pending approval** until an admin approves or rejects them. Approval status and review metadata are stored in the Logs and Overtime sheets; the new columns are added automatically when the updated Apps Script first accesses each sheet. On first load, records submitted on or after 2026-12-02 with a blank approval status are migrated to pending, covering entries saved before the approval-enabled script was deployed. Older records remain approved.
+
+After updating the site, deploy a new Apps Script version as in step 1. The technician portal now detects an older backend and warns instead of claiming approval is active; the Admin Approvals tab also reports when the backend needs updating.

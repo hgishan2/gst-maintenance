@@ -1,6 +1,7 @@
 // Google Apps Script backend: receives daily-log jobs, overtime entries, and utility readings from phones.
 const SECRET = "GST12345";   // must match KEY in config.js
-const SCRIPT_VERSION = "2026-12-02-approvals";   // open YOUR_SCRIPT_URL?key=...&action=version to check which version is deployed
+const SCRIPT_VERSION = "2026-12-02-approvals-v2";   // open YOUR_SCRIPT_URL?key=...&action=version to check which version is deployed
+const APPROVALS_REQUIRED_FROM = "2026-12-02T00:00:00.000Z";
 let REASONS = {};                      // why an item was refused: id -> "pin" | "name" | "notfound" | "invalid"
 const COLS = ["id","submittedAt","building","logDate","supervisor","shift","wo","location","complaint","technician","action","category","priority","received","start","finish","materials","status","pending","remarks","approval_status","reviewed_by","reviewed_at","rejection_reason"];
 const KEEP_BACKUPS = 14;      // how many daily backup copies to keep
@@ -72,7 +73,7 @@ function doPost(e) {
     const tres = applyTechOps_(d.techOps, d);
     const lres = applyLogOps_(d.logOps, d, pins);
     const apres = applyApprovalOps_(d.approvalOps, d);
-    return out_({ ok: true, saved: saved, savedOt: savedOt, savedU: savedU, rejected: rejected, schedDone: sres.done, schedRejected: sres.rejected, techDone: tres.done, techRejected: tres.rejected, logDone: lres.done, logRejected: lres.rejected, approvalDone: apres.done, approvalRejected: apres.rejected, approvalReasons: apres.reasons, reasons: REASONS });
+    return out_({ ok: true, approvalReady: true, saved: saved, savedOt: savedOt, savedU: savedU, rejected: rejected, schedDone: sres.done, schedRejected: sres.rejected, techDone: tres.done, techRejected: tres.rejected, logDone: lres.done, logRejected: lres.rejected, approvalDone: apres.done, approvalRejected: apres.rejected, approvalReasons: apres.reasons, reasons: REASONS });
   } finally { lock.releaseLock(); }
 }
 
@@ -83,6 +84,23 @@ function validDate_(value) {
   return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 function validTime_(value) { return /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(String(value || "")); }
+
+function ensureApprovalStatuses_(name, cols) {
+  const sh = tab_(name, cols), last = sh.getLastRow();
+  if (last < 2) return;
+  const statusCol = cols.indexOf("approval_status") + 1, submittedCol = cols.indexOf("submittedAt") + 1;
+  const statuses = sh.getRange(2, statusCol, last - 1, 1).getValues();
+  const submitted = sh.getRange(2, submittedCol, last - 1, 1).getValues();
+  let changed = false;
+  statuses.forEach((row, i) => {
+    const timestamp = Date.parse(String(submitted[i][0] || ""));
+    if (!String(row[0] || "").trim() && Number.isFinite(timestamp) && timestamp >= Date.parse(APPROVALS_REQUIRED_FROM)) {
+      row[0] = "pending";
+      changed = true;
+    }
+  });
+  if (changed) sh.getRange(2, statusCol, statuses.length, 1).setNumberFormat("@").setValues(statuses);
+}
 
 // Admin-only finalization of pending job and overtime entries.
 function applyApprovalOps_(ops, d) {
@@ -105,6 +123,7 @@ function applyApprovalOps_(ops, d) {
       if (id) { rejected.push(id); reasons[id] = "invalid"; }
       return;
     }
+    ensureApprovalStatuses_(cfg.name, cfg.cols);
     const sh = tab_(cfg.name, cfg.cols), last = sh.getLastRow();
     const ids = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(row => String(row[0])) : [];
     const pos = ids.indexOf(id);
@@ -447,7 +466,7 @@ function doGet(e) {
   const p = e.parameter || {};
   if (p.key !== SECRET) return out_({ ok: false, error: "wrong key" });
   if (p.action === "lists") { const l = readLists_(); return out_({ ok: true, lists: { technicians: l.technicians, pinRequired: true, meters: readMeters_(), last: lastReadings_() } }); }
-  if (p.action === "version") return out_({ ok: true, version: SCRIPT_VERSION });
+  if (p.action === "version") return out_({ ok: true, version: SCRIPT_VERSION, approvalReady: true });
   if (p.action === "meters") return out_({ ok: true, meters: readMeters_() });                  // meter list from the Meters sheet
   if (p.action === "techs") return out_({ ok: true, technicians: readLists_().technicians });   // names only, no PINs
   if (p.action === "adminlogin") return out_({ ok: true, valid: adminOk_(p.apin) });
@@ -494,6 +513,8 @@ function doGet(e) {
   }
   if (p.action === "allschedules") return out_({ ok: true, rows: read_("Schedules", S_COLS, {}) });
   if (p.action === "approvals") {
+    ensureApprovalStatuses_("Logs", COLS);
+    ensureApprovalStatuses_("Overtime", OT_COLS);
     const pending = r => String(r.approval_status || "approved").toLowerCase() === "pending";
     return out_({ ok: true, logs: read_("Logs", COLS, {}).filter(pending), overtime: read_("Overtime", OT_COLS, {}).filter(pending) });
   }

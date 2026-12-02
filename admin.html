@@ -1115,8 +1115,16 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       loadPrevPeriod();
     }
 
-    function adminApprovalBadge(status) {
-      const value = String(status || 'approved').toLowerCase();
+    const approvalCutover = Date.parse('2026-12-02T00:00:00.000Z');
+    function adminApprovalStatus(record) {
+      const status = String(record.approval_status || '').toLowerCase();
+      if (['pending', 'approved', 'rejected'].includes(status)) return status;
+      const submittedAt = Date.parse(String(record.submittedAt || ''));
+      return Number.isFinite(submittedAt) && submittedAt >= approvalCutover ? 'pending' : 'approved';
+    }
+
+    function adminApprovalBadge(record) {
+      const value = adminApprovalStatus(record);
       const style = value === 'pending' ? 'bg-warning' : value === 'rejected' ? 'bg-danger' : 'bg-success';
       const label = value === 'pending' ? 'Pending approval' : value === 'rejected' ? 'Rejected' : 'Approved';
       return `<span class="badge ${style}">${label}</span>`;
@@ -1131,18 +1139,20 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
         const url = `${CONFIG.SCRIPT_URL}?key=${encodeURIComponent(CONFIG.KEY)}&action=approvals&apin=${encodeURIComponent(apin)}`;
         const response = await fetch(url);
         const data = await response.json();
-        if (!response.ok || !data.ok || !Array.isArray(data.logs) || !Array.isArray(data.overtime)) {
-          throw new Error(data.error || 'The server returned an invalid approval queue.');
-        }
+        if (!response.ok || !data.ok) throw new Error(data.error || 'The server returned an invalid approval queue.');
+        if (!Array.isArray(data.logs) || !Array.isArray(data.overtime)) throw new Error('The Apps Script deployment does not support approvals yet. Deploy the latest Code.gs and try again.');
         pendingApprovals = [
           ...data.logs.map(row => ({ ...row, approvalType: 'job', technician: normalizeTechName(row.technician) })),
           ...data.overtime.map(row => ({ ...row, approvalType: 'overtime', technician: normalizeTechName(row.technician) }))
         ];
         document.getElementById('approvalPendingBadge').textContent = pendingApprovals.length;
+        document.getElementById('approvalPendingBadge').removeAttribute('title');
         status.textContent = pendingApprovals.length ? `${pendingApprovals.length} submission(s) waiting for review` : 'No submissions are waiting for review.';
         renderApprovals();
       } catch (error) {
         status.textContent = `Could not load approvals: ${error.message}`;
+        document.getElementById('approvalPendingBadge').textContent = '!';
+        document.getElementById('approvalPendingBadge').title = 'Approval service unavailable';
         document.getElementById('approvalsTableBody').innerHTML = '<tr><td colspan="6" class="text-center text-danger py-3">Approval queue unavailable. Refresh to try again.</td></tr>';
       }
     }
@@ -1706,7 +1716,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
             <td><strong>${esc(r.location || '')}</strong></td>
             <td>${esc(normalizeTechName(r.technician))}</td>
             <td>${esc(r.complaint || '')}</td>
-            <td><span class="badge ${r.status === 'Completed' ? 'bg-success' : 'bg-warning text-dark'}">${esc(r.status || 'Pending')}</span><div class="mt-1">${adminApprovalBadge(r.approval_status)}</div></td>
+            <td><span class="badge ${r.status === 'Completed' ? 'bg-success' : 'bg-warning text-dark'}">${esc(r.status || 'Pending')}</span><div class="mt-1">${adminApprovalBadge(r)}</div></td>
             <td>${hours == null ? '-' : `${hours} h`}</td>
             <td><small class="text-muted">${esc(r.action || '-')}</small></td>
             <td><button class="btn btn-outline-warning btn-sm py-0 px-2" title="Update status" onclick="openAdminJobUpdate('${esc(r.id)}')"><i class="bi bi-pencil-square"></i></button></td>
@@ -1778,7 +1788,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
           <td><span class="badge bg-primary">${esc(r.from || '')} - ${esc(r.to || '')}</span></td>
           <td>${esc(r.type || '')}</td>
           <td>${esc(r.location || '')}</td>
-          <td>${esc(r.work || '')}<div class="mt-1">${adminApprovalBadge(r.approval_status)}</div></td>
+          <td>${esc(r.work || '')}<div class="mt-1">${adminApprovalBadge(r)}</div></td>
         </tr>
       `).join('');
     }

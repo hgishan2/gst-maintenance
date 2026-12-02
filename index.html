@@ -885,6 +885,13 @@
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const normName = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase();
     const todayStr = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+    const approvalCutover = Date.parse('2026-12-02T00:00:00.000Z');
+    function approvalStatus(record) {
+      const status = String(record.approval_status || '').toLowerCase();
+      if (['pending', 'approved', 'rejected'].includes(status)) return status;
+      const submittedAt = Date.parse(String(record.submittedAt || ''));
+      return Number.isFinite(submittedAt) && submittedAt >= approvalCutover ? 'pending' : 'approved';
+    }
     function enableTextAssistance(field) {
       if (!field.matches('textarea, input[type="text"]')) return;
       if (/pin|search/i.test(field.id)) {
@@ -1192,8 +1199,8 @@
       const day = v => esc(String(v || '').split('T')[0]);
       const titles = { job: 'My job logs', overtime: 'My overtime', utility: 'My meter readings' };
       const stat = (n, l) => `<div><b>${n}</b><span>${l}</span></div>`;
-      const approvalBadge = status => {
-        const value = String(status || 'approved').toLowerCase();
+      const approvalBadge = record => {
+        const value = approvalStatus(record);
         const styles = { pending: ['bg-warning', 'Pending approval'], approved: ['bg-success', 'Approved'], rejected: ['bg-danger', 'Rejected'] };
         const [style, label] = styles[value] || styles.approved;
         return `<span class="badge ${style}">${label}</span>`;
@@ -1206,21 +1213,21 @@
           const st = j.status || 'Pending', cls = st === 'Completed' ? 'bg-success' : 'bg-warning text-dark';
           const meta = [day(j.logDate), esc(j.shift), esc(j.category), j.priority && j.priority !== 'Normal' ? esc(j.priority) : '', j.wo ? 'WO ' + esc(j.wo) : ''].filter(Boolean).join(' &middot; ');
           const tm = (j.start || j.finish) ? `${esc(j.start || '?')} - ${esc(j.finish || '?')}` : '';
-          return `<div class="rec-row"><div class="d-flex justify-content-between align-items-center gap-2"><span class="fw-bold">${esc(j.location)}${U(j.id)}</span><span class="d-flex flex-wrap justify-content-end gap-1"><span class="badge ${cls}">${esc(st)}</span>${approvalBadge(j.approval_status)}</span></div>
+          return `<div class="rec-row"><div class="d-flex justify-content-between align-items-center gap-2"><span class="fw-bold">${esc(j.location)}${U(j.id)}</span><span class="d-flex flex-wrap justify-content-end gap-1"><span class="badge ${cls}">${esc(st)}</span>${approvalBadge(j)}</span></div>
             <small class="text-muted d-block">${meta}</small><small class="d-block">${esc(j.complaint)}</small>
             ${j.action ? `<small class="text-muted d-block">Action: ${esc(j.action)}</small>` : ''}
             ${j.materials ? `<small class="text-muted d-block">Materials: ${esc(j.materials)}</small>` : ''}
             ${j.pending ? `<small class="text-warning d-block">Reason: ${esc(j.pending)}</small>` : ''}
-            ${String(j.approval_status).toLowerCase() === 'rejected' && j.rejection_reason ? `<small class="text-danger d-block">Rejection: ${esc(j.rejection_reason)}</small>` : ''}
+            ${approvalStatus(j) === 'rejected' && j.rejection_reason ? `<small class="text-danger d-block">Rejection: ${esc(j.rejection_reason)}</small>` : ''}
             ${tm ? `<small class="text-muted d-block">Time: ${tm}</small>` : ''}</div>`;
         }).join('');
       } else if (mod === 'overtime') {
         const hrs = Math.round(d.overtime.reduce((t, o) => t + otHours(o.from, o.to), 0) * 100) / 100;
         sum = stat(d.overtime.length, 'Entries') + stat(hrs, 'Total hours');
-        rows = d.overtime.map(o => `<div class="rec-row"><div class="d-flex justify-content-between align-items-center gap-2"><span class="fw-bold">${day(o.otDate)} &middot; ${esc(o.from)} - ${esc(o.to)}${U(o.id)}</span><span class="d-flex flex-wrap justify-content-end gap-1"><span class="badge bg-secondary">${otHours(o.from, o.to)} h</span>${approvalBadge(o.approval_status)}</span></div>
+        rows = d.overtime.map(o => `<div class="rec-row"><div class="d-flex justify-content-between align-items-center gap-2"><span class="fw-bold">${day(o.otDate)} &middot; ${esc(o.from)} - ${esc(o.to)}${U(o.id)}</span><span class="d-flex flex-wrap justify-content-end gap-1"><span class="badge bg-secondary">${otHours(o.from, o.to)} h</span>${approvalBadge(o)}</span></div>
             <small class="text-muted d-block">${[esc(o.type), esc(o.otCategoryType), esc(o.location)].filter(Boolean).join(' &middot; ')}</small>
             ${o.work ? `<small class="d-block">${esc(o.work)}</small>` : ''}
-            ${String(o.approval_status).toLowerCase() === 'rejected' && o.rejection_reason ? `<small class="text-danger d-block">Rejection: ${esc(o.rejection_reason)}</small>` : ''}</div>`).join('');
+            ${approvalStatus(o) === 'rejected' && o.rejection_reason ? `<small class="text-danger d-block">Rejection: ${esc(o.rejection_reason)}</small>` : ''}</div>`).join('');
       } else {
         const ele = d.readings.filter(r => r.type === 'Electricity').length;
         sum = stat(d.readings.length, 'Readings') + stat(ele, 'Electricity') + stat(d.readings.length - ele, 'Water');
@@ -1908,7 +1915,8 @@
           const data = await res.json();
           // An item only counts as synced if the server says it stored it.
           const stored = new Set([].concat(data.saved || [], data.savedU || [], data.savedOt || [], data.schedDone || [], data.logDone || []));
-          if (data.ok && stored.has(p.id)) {
+          const approvalSupported = item.type !== 'job' && item.type !== 'overtime' || data.approvalReady === true;
+          if (data.ok && stored.has(p.id) && approvalSupported) {
             doneKeys.add(qKey(item));
             successCount++;
             if (item.type === 'sched') schedSynced = true;
@@ -1916,6 +1924,7 @@
           } else {
             let reason = (data.reasons && data.reasons[p.id]) || '';
             if (!data.ok) reason = 'server:' + (data.error || 'error');
+            else if (!approvalSupported) reason = 'oldserver';
             else if (!reason) {                                  // answered, but never mentioned this item: the script predates this feature
               const needs = { logupd: 'logDone', sched: 'schedDone' }[item.type];
               reason = (needs && data[needs] === undefined) ? 'oldserver' : 'unknown';
@@ -2027,7 +2036,9 @@
         const data = await res.json();
         if (wasStored(data, 'saved', entry.id)) {
           cacheAddDay('job', entry);
-          alert("Job entry submitted for admin approval.");
+          alert(data.approvalReady === true
+            ? "Job entry submitted for admin approval."
+            : "Job entry was saved, but the server has not enabled approvals yet. Ask your admin to deploy the latest Apps Script; the entry will then appear in the approval queue.");
         } else {
           addToQueue('job', entry);
           alert(data && data.ok ? "The server did not accept this entry (name/PIN not recognised). It is kept on this phone and will retry. Tell your supervisor if this repeats." : "Saved locally to sync automatically.");
@@ -2168,7 +2179,9 @@
         const data = await res.json();
         if (wasStored(data, 'savedOt', ot.id)) {
           cacheAddDay('overtime', ot);
-          alert("Overtime submitted for admin approval.");
+          alert(data.approvalReady === true
+            ? "Overtime submitted for admin approval."
+            : "Overtime was saved, but the server has not enabled approvals yet. Ask your admin to deploy the latest Apps Script; the entry will then appear in the approval queue.");
         } else {
           addToQueue('overtime', ot);
           alert(data && data.ok ? "The server did not accept this overtime entry (name/PIN not recognised). It is kept on this phone and will retry." : "Saved locally.");
