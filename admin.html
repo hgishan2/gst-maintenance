@@ -237,6 +237,12 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
 #adminTabsContent .table tbody tr{border-color:rgba(80,117,153,.22)}
 #adminTabsContent .progress{height:13px!important}
 #approvalsTableBody .btn{min-height:34px!important}
+#approvalBulkBar{position:sticky;top:82px;z-index:5;background:linear-gradient(120deg,#173b58,#122a46);border:1px solid rgba(255,191,91,.38);box-shadow:0 10px 24px rgba(0,0,0,.24)}
+.approval-duration-warning{display:inline-flex;align-items:center;gap:4px;background:rgba(255,113,113,.16);border:1px solid rgba(255,113,113,.5);color:#ff9a9a}
+.approval-over-limit{background:rgba(255,113,113,.08)!important;box-shadow:inset 3px 0 #ff7171}
+.approval-select-cell{width:1%;white-space:nowrap}
+#adminTabsContent #pills-approvals .approval-select-checkbox{appearance:auto!important;-webkit-appearance:checkbox!important;width:18px!important;height:18px!important;min-height:18px!important;margin:0!important;accent-color:#35c5f4;opacity:1!important;vertical-align:middle;cursor:pointer}
+#approvalReviewModal #approvalJobDurationWarning{font-size:.68rem}
 #approvalReviewModal .modal-body{padding-top:16px}
 #approvalReviewModal .form-control,#approvalReviewModal .form-select{min-height:38px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
@@ -382,7 +388,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
             <div class="row g-2 mb-2">
               <div class="col-md-4"><label class="form-label small mb-1" for="approvalJobStart">Start time</label><input type="time" id="approvalJobStart" class="form-control form-control-sm"></div>
               <div class="col-md-4"><label class="form-label small mb-1" for="approvalJobFinish">Finish time</label><input type="time" id="approvalJobFinish" class="form-control form-control-sm"></div>
-              <div class="col-md-4"><label class="form-label small mb-1" for="approvalJobHours">Duration (max 10 hours)</label><input type="number" id="approvalJobHours" class="form-control form-control-sm" min="0" max="10" step="0.01"></div>
+              <div class="col-md-4"><label class="form-label small mb-1" for="approvalJobHours">Duration (max 10 hours) <span id="approvalJobDurationWarning" class="badge approval-duration-warning d-none" role="alert"><i class="bi bi-exclamation-triangle-fill"></i> Exceeds 10 hours</span></label><input type="number" id="approvalJobHours" class="form-control form-control-sm" min="0" max="10" step="0.01"></div>
             </div>
             <div class="mb-2"><label class="form-label small mb-1" for="approvalJobLocation">Unit / location</label><input type="text" id="approvalJobLocation" class="form-control form-control-sm"></div>
             <div class="mb-2"><label class="form-label small mb-1" for="approvalJobNotes">Notes / description</label><textarea id="approvalJobNotes" class="form-control form-control-sm" rows="3"></textarea></div>
@@ -576,11 +582,15 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
               <input id="approvalSearch" type="search" class="form-control form-control-sm" placeholder="Search technician or details…" oninput="renderApprovals()">
             </div>
           </div>
+          <div id="approvalBulkBar" class="d-none justify-content-between align-items-center gap-2 rounded-3 px-3 py-2 mb-2" role="region" aria-live="polite">
+            <span><strong id="approvalSelectedCount">0</strong> selected</span>
+            <button type="button" id="approveSelectedBtn" class="btn btn-success btn-sm" onclick="approveSelectedApprovals()"><i class="bi bi-check2-all me-1"></i>Approve Selected</button>
+          </div>
           <div id="approvalQueueStatus" class="small text-muted mb-2" role="status" aria-live="polite">Loading pending submissions…</div>
           <div class="table-responsive">
             <table class="table table-dark table-hover table-striped small align-middle mb-0">
-              <thead><tr><th>Type</th><th>Date</th><th>Technician</th><th>Details</th><th>Time / Hours</th><th class="text-end">Review</th></tr></thead>
-              <tbody id="approvalsTableBody"><tr><td colspan="6" class="text-center text-muted py-3">Loading…</td></tr></tbody>
+              <thead><tr><th class="approval-select-cell"><input id="approvalSelectAll" class="approval-select-checkbox" type="checkbox" aria-label="Select all visible approvals"><label class="ms-1 mb-0" for="approvalSelectAll">Select All</label></th><th>Type</th><th>Date</th><th>Technician</th><th>Details</th><th>Time / Hours</th><th class="text-end">Review</th></tr></thead>
+              <tbody id="approvalsTableBody"><tr><td colspan="7" class="text-center text-muted py-3">Loading…</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -935,6 +945,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
     let adminModalInstance;
     let fetchedLogs = [], fetchedReadings = [], fetchedOt = [];
     let pendingApprovals = [];
+    const selectedApprovalKeys = new Set();
     let approvalReviewModal;
 
     function enableTextAssistance(field) {
@@ -974,9 +985,26 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       document.getElementById('approvalOtStart').addEventListener('input', syncApprovalOtHours);
       document.getElementById('approvalOtFinish').addEventListener('input', syncApprovalOtHours);
       document.getElementById('approvalOtHours').addEventListener('input', syncApprovalOtFinish);
+      document.getElementById('approvalSelectAll').addEventListener('change', e => {
+        const rows = visibleApprovals();
+        rows.forEach(row => {
+          const key = approvalSelectionKey(row);
+          if (e.target.checked) selectedApprovalKeys.add(key);
+          else selectedApprovalKeys.delete(key);
+        });
+        renderApprovals();
+      });
       document.getElementById('approvalsTableBody').addEventListener('click', e => {
         const button = e.target.closest('[data-approval-type][data-approval-id]');
         if (button) openApprovalReview(button.dataset.approvalType, button.dataset.approvalId);
+      });
+      document.getElementById('approvalsTableBody').addEventListener('change', e => {
+        const checkbox = e.target.closest('[data-approval-select-type][data-approval-select-id]');
+        if (!checkbox) return;
+        const key = approvalSelectionKey({ approvalType: checkbox.dataset.approvalSelectType, id: checkbox.dataset.approvalSelectId });
+        if (checkbox.checked) selectedApprovalKeys.add(key);
+        else selectedApprovalKeys.delete(key);
+        renderApprovals();
       });
       initInsOpts();
 
@@ -1145,6 +1173,8 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
           ...data.logs.map(row => ({ ...row, approvalType: 'job', technician: normalizeTechName(row.technician) })),
           ...data.overtime.map(row => ({ ...row, approvalType: 'overtime', technician: normalizeTechName(row.technician) }))
         ];
+        const pendingKeys = new Set(pendingApprovals.map(approvalSelectionKey));
+        selectedApprovalKeys.forEach(key => { if (!pendingKeys.has(key)) selectedApprovalKeys.delete(key); });
         document.getElementById('approvalPendingBadge').textContent = pendingApprovals.length;
         document.getElementById('approvalPendingBadge').removeAttribute('title');
         status.textContent = pendingApprovals.length ? `${pendingApprovals.length} submission(s) waiting for review` : 'No submissions are waiting for review.';
@@ -1153,38 +1183,57 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
         status.textContent = `Could not load approvals: ${error.message}`;
         document.getElementById('approvalPendingBadge').textContent = '!';
         document.getElementById('approvalPendingBadge').title = 'Approval service unavailable';
-        document.getElementById('approvalsTableBody').innerHTML = '<tr><td colspan="6" class="text-center text-danger py-3">Approval queue unavailable. Refresh to try again.</td></tr>';
+        document.getElementById('approvalsTableBody').innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">Approval queue unavailable. Refresh to try again.</td></tr>';
       }
     }
 
-    function renderApprovals() {
-      const body = document.getElementById('approvalsTableBody');
-      if (!body) return;
+    function approvalSelectionKey(row) {
+      return JSON.stringify([row.approvalType, String(row.id)]);
+    }
+
+    function visibleApprovals() {
       const type = document.getElementById('approvalTypeFilter').value;
       const query = document.getElementById('approvalSearch').value.trim().toLowerCase();
-      const rows = pendingApprovals.filter(row => {
+      return pendingApprovals.filter(row => {
         if (type !== 'all' && row.approvalType !== type) return false;
         const details = row.approvalType === 'job'
           ? [row.location, row.complaint, row.action, row.start, row.finish]
           : [row.type, row.location, row.work, row.from, row.to];
         return !query || [row.technician, row.id, ...details].join(' ').toLowerCase().includes(query);
       });
+    }
+
+    function renderApprovals() {
+      const body = document.getElementById('approvalsTableBody');
+      if (!body) return;
+      const rows = visibleApprovals();
+      const selectedCount = selectedApprovalKeys.size;
+      document.getElementById('approvalBulkBar').classList.toggle('d-none', selectedCount === 0);
+      document.getElementById('approvalBulkBar').classList.toggle('d-flex', selectedCount > 0);
+      document.getElementById('approvalSelectedCount').textContent = selectedCount;
+      const selectAll = document.getElementById('approvalSelectAll');
+      selectAll.checked = rows.length > 0 && rows.every(row => selectedApprovalKeys.has(approvalSelectionKey(row)));
+      selectAll.indeterminate = rows.some(row => selectedApprovalKeys.has(approvalSelectionKey(row))) && !selectAll.checked;
       if (!rows.length) {
-        body.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">${pendingApprovals.length ? 'No pending submissions match these filters.' : 'No pending submissions.'}</td></tr>`;
+        body.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">${pendingApprovals.length ? 'No pending submissions match these filters.' : 'No pending submissions.'}</td></tr>`;
         return;
       }
       body.innerHTML = rows.map(row => {
         const isJob = row.approvalType === 'job';
         const date = isJob ? row.logDate : row.otDate;
         const details = isJob ? `${row.location || ''} — ${row.complaint || ''}` : `${row.type || 'Overtime'} — ${row.location || ''}: ${row.work || ''}`;
-        const times = isJob ? (row.start || row.finish ? `${row.start || '—'}–${row.finish || '—'}${jobHours(row) == null ? '' : ` (${jobHours(row)} h)`}` : '—')
+        const displayStart = row.start || row.received || '';
+        const duration = isJob ? approvalHours(displayStart, row.finish || '') : '';
+        const overLimit = isJob && duration !== '' && duration > 10;
+        const times = isJob ? (displayStart || row.finish ? `${displayStart || '—'}–${row.finish || '—'}${duration === '' ? '' : ` (${duration} h)`}` : '—')
           : `${row.from || '—'}–${row.to || '—'} (${calculateHours(row.from, row.to) || 0} h)`;
         return `<tr>
-          <td><span class="badge ${isJob ? 'bg-info' : 'bg-primary'}">${isJob ? 'Job Log' : 'Overtime'}</span></td>
+          <td class="approval-select-cell"><input class="approval-select-checkbox" type="checkbox" data-approval-select-type="${row.approvalType}" data-approval-select-id="${esc(row.id)}" aria-label="Select ${isJob ? 'Job Log' : 'Overtime'} from ${esc(row.technician)}" ${selectedApprovalKeys.has(approvalSelectionKey(row)) ? 'checked' : ''}></td>
+          <td><span class="badge ${isJob ? 'bg-info' : 'bg-orange'}">${isJob ? 'Job Log' : 'Overtime'}</span></td>
           <td>${esc(date || '')}</td>
           <td>${esc(row.technician)}</td>
           <td class="approval-details">${esc(details)}</td>
-          <td class="text-nowrap">${esc(times)}</td>
+          <td class="text-nowrap ${overLimit ? 'approval-over-limit' : ''}">${esc(times)}${overLimit ? ' <span class="badge approval-duration-warning"><i class="bi bi-exclamation-triangle-fill me-1"></i>Over 10h</span>' : ''}</td>
           <td class="text-end"><button type="button" class="btn btn-outline-info btn-sm" data-approval-type="${row.approvalType}" data-approval-id="${esc(row.id)}"><i class="bi bi-pencil-square me-1"></i>Review</button></td>
         </tr>`;
       }).join('');
@@ -1214,10 +1263,16 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
     function syncApprovalJobHours() {
       const hours = approvalHours(document.getElementById('approvalJobStart').value, document.getElementById('approvalJobFinish').value);
       document.getElementById('approvalJobHours').value = hours;
+      updateApprovalJobDurationWarning();
+    }
+    function updateApprovalJobDurationWarning() {
+      const value = Number(document.getElementById('approvalJobHours').value);
+      document.getElementById('approvalJobDurationWarning').classList.toggle('d-none', !Number.isFinite(value) || value <= 10);
     }
     function syncApprovalJobFinish() {
       const field = document.getElementById('approvalJobHours');
       const duration = Number(field.value);
+      updateApprovalJobDurationWarning();
       if (!document.getElementById('approvalJobStart').value || !field.value || !Number.isFinite(duration) || duration < 0 || duration > 10) return;
       setApprovalFinish('approvalJobStart', 'approvalJobFinish', duration);
       syncApprovalJobHours();
@@ -1249,7 +1304,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       document.getElementById('approvalReviewError').classList.add('d-none');
       document.getElementById('approvalRejectionReason').value = '';
       if (type === 'job') {
-        document.getElementById('approvalJobStart').value = row.start || '';
+        document.getElementById('approvalJobStart').value = row.start || row.received || '';
         document.getElementById('approvalJobFinish').value = row.finish || '';
         document.getElementById('approvalJobLocation').value = row.location || '';
         document.getElementById('approvalJobNotes').value = row.complaint || '';
@@ -1319,6 +1374,40 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       } finally {
         buttons.forEach(button => { button.disabled = false; });
         buttons[0].innerHTML = '<i class="bi bi-check-circle me-1"></i>Approve';
+      }
+    }
+
+    async function approveSelectedApprovals() {
+      const selected = pendingApprovals.filter(row => selectedApprovalKeys.has(approvalSelectionKey(row)));
+      if (!selected.length) return;
+      const button = document.getElementById('approveSelectedBtn');
+      const count = document.getElementById('approvalSelectedCount');
+      button.disabled = true;
+      button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Approving…';
+      count.textContent = selected.length;
+      try {
+        const ops = selected.map(row => ({ id: String(row.id), type: row.approvalType, decision: 'approve', item: {} }));
+        const data = await postAdminBody({ approvalOps: ops });
+        const done = new Set(data.approvalDone || []);
+        if (!data.ok || done.size === 0) {
+          const reasons = data.approvalReasons || {};
+          const firstReason = selected.map(row => reasons[row.id]).find(Boolean);
+          throw new Error(firstReason || 'The server did not finalize any selected submissions.');
+        }
+        selected.forEach(row => { if (done.has(String(row.id))) selectedApprovalKeys.delete(approvalSelectionKey(row)); });
+        await loadApprovals();
+        await loadDashboardData();
+        await loadTodayOverview();
+        const rejected = selected.filter(row => !done.has(String(row.id)));
+        if (rejected.length) {
+          const reasons = data.approvalReasons || {};
+          document.getElementById('approvalQueueStatus').textContent = `${done.size} approved; ${rejected.length} could not be approved: ${rejected.map(row => reasons[row.id] || row.id).join('; ')}`;
+        }
+      } catch (error) {
+        document.getElementById('approvalQueueStatus').textContent = `Could not approve selected submissions: ${error.message}`;
+      } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="bi bi-check2-all me-1"></i>Approve Selected';
       }
     }
 
