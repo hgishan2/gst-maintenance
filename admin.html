@@ -241,7 +241,6 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
 .approval-duration-warning{display:inline-flex;align-items:center;gap:4px;background:rgba(255,113,113,.16);border:1px solid rgba(255,113,113,.5);color:#ff9a9a}
 .approval-over-limit{background:rgba(255,113,113,.08)!important;box-shadow:inset 3px 0 #ff7171}
 .approval-select-cell{width:1%;white-space:nowrap}
-#adminTabsContent #pills-approvals .approval-select-checkbox{appearance:auto!important;-webkit-appearance:checkbox!important;width:18px!important;height:18px!important;min-height:18px!important;margin:0!important;accent-color:#35c5f4;opacity:1!important;vertical-align:middle;cursor:pointer}
 #approvalReviewModal #approvalJobDurationWarning{font-size:.68rem}
 #approvalReviewModal .modal-body{padding-top:16px}
 #approvalReviewModal .form-control,#approvalReviewModal .form-select{min-height:38px}
@@ -417,6 +416,28 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
     </div>
   </div>
 
+  <div class="modal fade" id="archiveRecordsModal" tabindex="-1" aria-labelledby="archiveRecordsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content shadow-lg">
+        <div class="modal-header border-bottom-0 pb-0">
+          <h6 class="modal-title fw-bold text-info" id="archiveRecordsTitle"><i class="bi bi-archive me-1"></i>Backup &amp; Archive Records</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label small mb-1" for="archiveCutoffDate">Archive approved records older than</label>
+          <input type="date" id="archiveCutoffDate" class="form-control form-control-sm">
+          <div class="alert alert-warning small mt-3 mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1"></i>Only approved records (and utility readings, which do not have an approval workflow) are eligible. Pending and open records are never moved.</div>
+          <div id="archivePreviewStatus" class="small text-muted" role="status" aria-live="polite">Choose a cutoff date and preview the eligible records first.</div>
+          <div id="archiveResult" class="small mt-2 d-none" role="status" aria-live="polite"></div>
+        </div>
+        <div class="modal-footer border-top-0 pt-0">
+          <button type="button" id="archivePreviewBtn" class="btn btn-outline-info" onclick="previewArchiveRecords()"><i class="bi bi-search me-1"></i>Preview</button>
+          <button type="button" id="archiveConfirmBtn" class="btn btn-warning text-dark" onclick="confirmArchiveRecords()" disabled><i class="bi bi-archive me-1"></i>Archive Records</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Admin Main Portal Content Container -->
   <div id="adminContent" class="container mt-3" style="display: none;">
 
@@ -453,6 +474,8 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
               <li><a class="dropdown-item small" href="#" onclick="exportTemplateReport('jobs')"><i class="bi bi-journal-text me-2 text-success"></i>Daily Work Order Log (.xlsx)</a></li>
               <li><a class="dropdown-item small" href="#" onclick="exportTemplateReport('utilities')"><i class="bi bi-lightning-charge me-2 text-info"></i>Utility Meter Log (.xlsx)</a></li>
               <li><a class="dropdown-item small" href="#" onclick="exportTemplateReport('overtime')"><i class="bi bi-clock-history me-2 text-warning"></i>Overtime Timesheet (.xlsx)</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item small" href="#" onclick="openArchiveModal(); return false;"><i class="bi bi-archive me-2 text-warning"></i>Archive / Backup Old Records</a></li>
             </ul>
           </div>
         </div>
@@ -589,7 +612,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
           <div id="approvalQueueStatus" class="small text-muted mb-2" role="status" aria-live="polite">Loading pending submissions…</div>
           <div class="table-responsive">
             <table class="table table-dark table-hover table-striped small align-middle mb-0">
-              <thead><tr><th class="approval-select-cell"><input id="approvalSelectAll" class="approval-select-checkbox" type="checkbox" aria-label="Select all visible approvals"><label class="ms-1 mb-0" for="approvalSelectAll">Select All</label></th><th>Type</th><th>Date</th><th>Technician</th><th>Details</th><th>Time / Hours</th><th class="text-end">Review</th></tr></thead>
+              <thead><tr><th class="approval-select-cell"><input id="approvalSelectAll" class="form-check-input m-0" type="checkbox" aria-label="Select all visible approvals"><label class="ms-1 mb-0" for="approvalSelectAll">Select All</label></th><th>Type</th><th>Date</th><th>Technician</th><th>Details</th><th>Time / Hours</th><th class="text-end">Review</th></tr></thead>
               <tbody id="approvalsTableBody"><tr><td colspan="7" class="text-center text-muted py-3">Loading…</td></tr></tbody>
             </table>
           </div>
@@ -946,6 +969,8 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
     let fetchedLogs = [], fetchedReadings = [], fetchedOt = [];
     let pendingApprovals = [];
     const selectedApprovalKeys = new Set();
+    let archivePreviewState = null;
+    let archiveRecordsModal;
     let approvalReviewModal;
 
     function enableTextAssistance(field) {
@@ -985,6 +1010,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       document.getElementById('approvalOtStart').addEventListener('input', syncApprovalOtHours);
       document.getElementById('approvalOtFinish').addEventListener('input', syncApprovalOtHours);
       document.getElementById('approvalOtHours').addEventListener('input', syncApprovalOtFinish);
+      document.getElementById('archiveCutoffDate').addEventListener('change', clearArchivePreview);
       document.getElementById('approvalSelectAll').addEventListener('change', e => {
         const rows = visibleApprovals();
         rows.forEach(row => {
@@ -1228,7 +1254,7 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
         const times = isJob ? (displayStart || row.finish ? `${displayStart || '—'}–${row.finish || '—'}${duration === '' ? '' : ` (${duration} h)`}` : '—')
           : `${row.from || '—'}–${row.to || '—'} (${calculateHours(row.from, row.to) || 0} h)`;
         return `<tr>
-          <td class="approval-select-cell"><input class="approval-select-checkbox" type="checkbox" data-approval-select-type="${row.approvalType}" data-approval-select-id="${esc(row.id)}" aria-label="Select ${isJob ? 'Job Log' : 'Overtime'} from ${esc(row.technician)}" ${selectedApprovalKeys.has(approvalSelectionKey(row)) ? 'checked' : ''}></td>
+          <td class="approval-select-cell"><input class="form-check-input m-0" type="checkbox" data-approval-select-type="${row.approvalType}" data-approval-select-id="${esc(row.id)}" aria-label="Select ${isJob ? 'Job Log' : 'Overtime'} from ${esc(row.technician)}" ${selectedApprovalKeys.has(approvalSelectionKey(row)) ? 'checked' : ''}></td>
           <td><span class="badge ${isJob ? 'bg-info' : 'bg-orange'}">${isJob ? 'Job Log' : 'Overtime'}</span></td>
           <td>${esc(date || '')}</td>
           <td>${esc(row.technician)}</td>
@@ -2151,6 +2177,120 @@ body{background:radial-gradient(ellipse at 12% -12%,rgba(26,91,147,.24),transpar
       const apin = localStorage.getItem("admin_pin");
       const res = await fetch(CONFIG.SCRIPT_URL, { method: "POST", body: JSON.stringify({ key: CONFIG.KEY, apin: apin, ...body }) });
       return await res.json();
+    }
+
+    function clearArchivePreview(message) {
+      archivePreviewState = null;
+      document.getElementById('archiveConfirmBtn').disabled = true;
+      document.getElementById('archivePreviewStatus').textContent = message || 'Cutoff changed. Preview the eligible records again.';
+      document.getElementById('archiveResult').classList.add('d-none');
+    }
+
+    function openArchiveModal() {
+      const cutoff = document.getElementById('archiveCutoffDate');
+      if (!cutoff.value) cutoff.value = localISO(new Date());
+      clearArchivePreview('Choose a cutoff date and preview the eligible records.');
+      if (!archiveRecordsModal) archiveRecordsModal = new bootstrap.Modal(document.getElementById('archiveRecordsModal'));
+      archiveRecordsModal.show();
+    }
+
+    async function previewArchiveRecords() {
+      const cutoff = document.getElementById('archiveCutoffDate').value;
+      const status = document.getElementById('archivePreviewStatus');
+      const button = document.getElementById('archivePreviewBtn');
+      clearArchivePreview();
+      if (!validApprovalDate(cutoff)) {
+        status.textContent = 'Choose a valid cutoff date.';
+        return;
+      }
+      button.disabled = true;
+      button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Checking…';
+      status.textContent = 'Counting approved records…';
+      try {
+        const apin = localStorage.getItem('admin_pin');
+        const url = `${CONFIG.SCRIPT_URL}?key=${encodeURIComponent(CONFIG.KEY)}&action=archivePreview&apin=${encodeURIComponent(apin || '')}&cutoff=${encodeURIComponent(cutoff)}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Could not preview records for archive.');
+        archivePreviewState = { cutoff, counts: data.counts, total: data.total };
+        const counts = data.counts || {};
+        status.textContent = `${data.total} eligible record(s): ${counts['Job Logs'] || 0} job logs, ${counts.Overtime || 0} overtime entries, ${counts.Utilities || 0} utility readings.`;
+        document.getElementById('archiveConfirmBtn').disabled = data.total === 0;
+        if (data.total === 0) status.textContent += ' Nothing to archive.';
+      } catch (error) {
+        status.textContent = `Could not preview archive: ${error.message}`;
+      } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="bi bi-search me-1"></i>Preview';
+      }
+    }
+
+    async function confirmArchiveRecords() {
+      if (!archivePreviewState || archivePreviewState.cutoff !== document.getElementById('archiveCutoffDate').value) {
+        clearArchivePreview();
+        return;
+      }
+      const { cutoff, counts, total } = archivePreviewState;
+      const confirmText = `Archive ${total} approved/eligible record(s) older than ${cutoff}?\n\nJob Logs: ${counts['Job Logs'] || 0}\nOvertime: ${counts.Overtime || 0}\nUtilities: ${counts.Utilities || 0}\n\nOnly approved records (and utility readings without an approval workflow) will be moved. Pending and open records will remain in the main sheet.`;
+      if (!window.confirm(confirmText)) return;
+      const button = document.getElementById('archiveConfirmBtn');
+      const previewButton = document.getElementById('archivePreviewBtn');
+      const status = document.getElementById('archivePreviewStatus');
+      const result = document.getElementById('archiveResult');
+      button.disabled = true;
+      previewButton.disabled = true;
+      button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Archiving…';
+      status.textContent = 'Writing verified records to the backup spreadsheet…';
+      result.classList.add('d-none');
+      try {
+        const data = await postAdminBody({ archiveRecords: { cutoff, expectedCounts: counts } });
+        if (!data.ok || !data.archive) throw new Error(data.error || 'Archive did not complete.');
+        if (!data.archive.ok) {
+          status.textContent = data.archive.error || 'Archive did not complete.';
+          if (data.archive.stalePreview) archivePreviewState = null;
+          if (data.archive.archivedCount > 0) {
+            status.textContent = `Partial archive: ${data.archive.archivedCount} record(s) were moved to the backup. ${data.archive.error}`;
+            archivePreviewState = null;
+            result.classList.remove('d-none');
+            const partialLink = String(data.archive.url || '');
+            if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(partialLink)) {
+              const anchor = document.createElement('a');
+              anchor.href = partialLink;
+              anchor.target = '_blank';
+              anchor.rel = 'noopener noreferrer';
+              anchor.textContent = 'Open backup spreadsheet';
+              result.replaceChildren(anchor);
+            }
+            await loadDashboardData();
+            await loadTodayOverview();
+            await loadApprovals();
+          }
+          return;
+        }
+        archivePreviewState = null;
+        status.textContent = data.archive.message;
+        result.classList.remove('d-none');
+        result.textContent = '';
+        const link = String(data.archive.url || '');
+        if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(link)) {
+          const anchor = document.createElement('a');
+          anchor.href = link;
+          anchor.target = '_blank';
+          anchor.rel = 'noopener noreferrer';
+          anchor.textContent = 'Open backup spreadsheet';
+          result.append(anchor);
+        }
+        await loadDashboardData();
+        await loadTodayOverview();
+        await loadApprovals();
+      } catch (error) {
+        status.textContent = `Archive failed: ${error.message}`;
+        button.disabled = false;
+      } finally {
+        previewButton.disabled = false;
+        button.innerHTML = '<i class="bi bi-archive me-1"></i>Archive Records';
+        button.disabled = !archivePreviewState;
+      }
     }
 
     async function fetchTechRows() {

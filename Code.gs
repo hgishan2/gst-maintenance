@@ -1,6 +1,6 @@
 // Google Apps Script backend: receives daily-log jobs, overtime entries, and utility readings from phones.
 const SECRET = "GST12345";   // must match KEY in config.js
-const SCRIPT_VERSION = "2026-12-02-approvals-v2";   // open YOUR_SCRIPT_URL?key=...&action=version to check which version is deployed
+const SCRIPT_VERSION = "2026-12-05-archive-v1";   // open YOUR_SCRIPT_URL?key=...&action=version to check which version is deployed
 const APPROVALS_REQUIRED_FROM = "2026-12-02T00:00:00.000Z";
 let REASONS = {};                      // why an item was refused: id -> "pin" | "name" | "notfound" | "invalid"
 const COLS = ["id","submittedAt","building","logDate","supervisor","shift","wo","location","complaint","technician","action","category","priority","received","start","finish","materials","status","pending","remarks","approval_status","reviewed_by","reviewed_at","rejection_reason"];
@@ -63,6 +63,7 @@ function doPost(e) {
   lock.waitLock(30000);
   try {
     REASONS = {};
+    if (d.archiveRecords) return out_({ ok: true, archive: archiveRecords_(d.archiveRecords, d) });
     const pins = readLists_().pins, rejected = [];
     const allow = en => { const chk = pinCheck_(pins, en.technician, d.pin); if (chk !== "ok") { rejected.push(en.id); REASONS[en.id] = chk; } return chk === "ok"; };
     const pending = item => Object.assign({}, item, { approval_status: "pending", reviewed_by: "", reviewed_at: "", rejection_reason: "" });
@@ -84,6 +85,181 @@ function validDate_(value) {
   return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 function validTime_(value) { return /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(String(value || "")); }
+
+const ARCHIVE_SOURCES_ = [
+  { source: "Logs", backup: "Job Logs", cols: COLS, date: "logDate", approval: "approval_status", submitted: "submittedAt" },
+  { source: "Overtime", backup: "Overtime", cols: OT_COLS, date: "otDate", approval: "approval_status", submitted: "submittedAt" },
+  { source: "Readings", backup: "Utilities", cols: U_COLS, date: "date", automaticApproval: true }
+];
+
+function archiveDate_(value, timezone) {
+  if (value instanceof Date) return Utilities.formatDate(value, timezone, "yyyy-MM-dd");
+  const date = String(value == null ? "" : value).trim().split("T")[0];
+  return validDate_(date) ? date : "";
+}
+
+function archiveCell_(value) {
+  return value instanceof Date ? "date:" + value.toISOString() : String(value == null ? "" : value);
+}
+
+function collectArchiveRows_(cutoff) {
+  ensureApprovalStatuses_("Logs", COLS);
+  ensureApprovalStatuses_("Overtime", OT_COLS);
+  const timezone = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  const plan = {};
+  ARCHIVE_SOURCES_.forEach(cfg => {
+    const sh = tab_(cfg.source, cfg.cols), last = sh.getLastRow(), records = [];
+    if (last > 1) {
+      const dateIndex = cfg.cols.indexOf(cfg.date);
+      const approvalIndex = cfg.approval ? cfg.cols.indexOf(cfg.approval) : -1;
+      const submittedIndex = cfg.submitted ? cfg.cols.indexOf(cfg.submitted) : -1;
+      const idIndex = cfg.cols.indexOf("id");
+      const workStatusIndex = cfg.source === "Logs" ? cfg.cols.indexOf("status") : -1;
+      const values = sh.getRange(2, 1, last - 1, cfg.cols.length).getValues();
+      values.forEach((row, index) => {
+        const rowDate = archiveDate_(row[dateIndex], timezone);
+        if (!rowDate || rowDate >= cutoff) return;
+        if (approvalIndex < 0 && !cfg.automaticApproval) return;
+        if (workStatusIndex >= 0 && ["pending", "open", "in progress", "on hold"].indexOf(String(row[workStatusIndex] || "").trim().toLowerCase()) >= 0) return;
+        if (approvalIndex >= 0) {
+          const status = String(row[approvalIndex] || "").trim().toLowerCase();
+          if (status === "pending" || status === "rejected") return;
+          if (status !== "approved") {
+            const submittedAt = Date.parse(String(row[submittedIndex] || ""));
+            if (Number.isFinite(submittedAt) && submittedAt >= Date.parse(APPROVALS_REQUIRED_FROM)) return;
+          }
+        }
+        const id = String(row[idIndex] || "").trim();
+        if (!id) throw new Error(cfg.source + " contains an eligible record without an ID; nothing was archived.");
+        records.push({ id: id, rowNumber: index + 2, values: row });
+      });
+    }
+    const ids = new Set();
+    records.forEach(record => {
+      if (ids.has(record.id)) throw new Error(cfg.source + " contains duplicate eligible record IDs; nothing was archived.");
+      ids.add(record.id);
+    });
+    plan[cfg.backup] = { config: cfg, records: records };
+  });
+  return plan;
+}
+
+function archiveCounts_(plan) {
+  const counts = {};
+  let total = 0;
+  Object.keys(plan).forEach(name => { counts[name] = plan[name].records.length; total += counts[name]; });
+  return { counts: counts, total: total };
+}
+
+function archiveBackupSpreadsheet_() {
+  // Set Script Property BACKUP_SHEET_ID to use an existing backup spreadsheet.
+  const properties = PropertiesService.getScriptProperties();
+  const configuredId = properties.getProperty("BACKUP_SHEET_ID");
+  if (configuredId) return SpreadsheetApp.openById(configuredId);
+  const year = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy");
+  const spreadsheet = SpreadsheetApp.create("GST_Backup_" + year);
+  const tabs = spreadsheet.getSheets();
+  if (tabs.length) tabs[0].setName("Job Logs");
+  properties.setProperty("BACKUP_SHEET_ID", spreadsheet.getId());
+  return spreadsheet;
+}
+
+function ensureArchiveTab_(spreadsheet, name, headers) {
+  let sh = spreadsheet.getSheetByName(name);
+  if (!sh) sh = spreadsheet.insertSheet(name);
+  if (sh.getMaxColumns() < headers.length) sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());
+  const actual = sh.getRange(1, 1, 1, headers.length).getValues()[0].map(value => String(value || "").trim());
+  const blank = actual.every(value => !value);
+  if (blank && sh.getLastRow() <= 1) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
+    sh.setFrozenRows(1);
+    sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), headers.length).setNumberFormat("@");
+  } else if (headers.some((header, index) => actual[index] !== header)) {
+    throw new Error('Backup tab "' + name + '" has unexpected headers; no active records were deleted.');
+  }
+  return sh;
+}
+
+function archiveDeleteGroups_(records) {
+  const rows = records.map(record => record.rowNumber).sort((a, b) => b - a);
+  const groups = [];
+  let start = 0, end = 0;
+  rows.forEach(row => {
+    if (!start) { start = row; end = row; }
+    else if (row === start - 1) start = row;
+    else { groups.push({ start: start, count: end - start + 1 }); start = row; end = row; }
+  });
+  if (start) groups.push({ start: start, count: end - start + 1 });
+  return groups;
+}
+
+function archiveRecords_(request, data) {
+  // doPost invokes this while holding the script lock.
+  if (!data.apin || !adminOk_(data.apin)) return { ok: false, error: "admin PIN required" };
+  const cutoff = String(request.cutoff || "");
+  if (!validDate_(cutoff)) return { ok: false, error: "A valid cutoff date is required." };
+  let plan, backup, backupUrl = "";
+  try {
+    plan = collectArchiveRows_(cutoff);
+    const actual = archiveCounts_(plan);
+    const expected = request.expectedCounts || {};
+    if (Object.keys(actual.counts).some(name => Number(expected[name]) !== actual.counts[name])) {
+      return { ok: false, stalePreview: true, error: "Eligible record counts changed since preview. Preview again before archiving.", counts: actual.counts, total: actual.total };
+    }
+    if (!actual.total) return { ok: false, error: "There are no approved records older than the selected date." };
+    backup = archiveBackupSpreadsheet_();
+    backupUrl = backup.getUrl();
+    const destinations = {};
+    Object.keys(plan).forEach(name => {
+      destinations[name] = ensureArchiveTab_(backup, name, plan[name].config.cols);
+      const target = destinations[name], last = target.getLastRow();
+      const existingRows = last > 1 ? target.getRange(2, 1, last - 1, plan[name].config.cols.length).getValues() : [];
+      const existing = new Map();
+      existingRows.forEach((row, index) => {
+        const id = String(row[0] || "").trim();
+        if (!id) return;
+        if (existing.has(id)) throw new Error('Backup tab "' + name + '" contains duplicate IDs; no active records were deleted.');
+        existing.set(id, { rowNumber: index + 2, values: row });
+      });
+      const append = [];
+      plan[name].records.forEach(record => {
+        const prior = existing.get(record.id);
+        if (prior) {
+          if (record.values.some((value, index) => archiveCell_(value) !== archiveCell_(prior.values[index]))) {
+            throw new Error('Record ' + record.id + ' already exists in the backup with different contents; no active records were deleted.');
+          }
+        } else append.push(record.values);
+      });
+      if (append.length) target.getRange(target.getLastRow() + 1, 1, append.length, plan[name].config.cols.length).setNumberFormat("@").setValues(append);
+    });
+    Object.keys(plan).forEach(name => {
+      const target = destinations[name], last = target.getLastRow();
+      const rows = last > 1 ? target.getRange(2, 1, last - 1, plan[name].config.cols.length).getValues() : [];
+      const byId = new Map(rows.map(row => [String(row[0] || "").trim(), row]));
+      plan[name].records.forEach(record => {
+        const saved = byId.get(record.id);
+        if (!saved || record.values.some((value, index) => archiveCell_(value) !== archiveCell_(saved[index]))) {
+          throw new Error('Backup verification failed for record ' + record.id + '; active records were not deleted.');
+        }
+      });
+    });
+  } catch (error) {
+    return { ok: false, error: String(error.message || error), url: backupUrl };
+  }
+  let archivedCount = 0;
+  for (const name of Object.keys(plan)) {
+    try {
+      const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(plan[name].config.source);
+      for (const group of archiveDeleteGroups_(plan[name].records)) {
+        sh.deleteRows(group.start, group.count);
+        archivedCount += group.count;
+      }
+    } catch (error) {
+      return { ok: false, partial: archivedCount > 0, archivedCount: archivedCount, url: backupUrl, error: "Backup verified. " + archivedCount + " record(s) were removed before a deletion error: " + String(error.message || error) };
+    }
+  }
+  return { ok: true, archivedCount: archivedCount, url: backupUrl, counts: archiveCounts_(plan).counts, message: "Archived " + archivedCount + " records to " + backup.getName() + "." };
+}
 
 function ensureApprovalStatuses_(name, cols) {
   const sh = tab_(name, cols), last = sh.getLastRow();
@@ -466,7 +642,7 @@ function doGet(e) {
   const p = e.parameter || {};
   if (p.key !== SECRET) return out_({ ok: false, error: "wrong key" });
   if (p.action === "lists") { const l = readLists_(); return out_({ ok: true, lists: { technicians: l.technicians, pinRequired: true, meters: readMeters_(), last: lastReadings_() } }); }
-  if (p.action === "version") return out_({ ok: true, version: SCRIPT_VERSION, approvalReady: true });
+  if (p.action === "version") return out_({ ok: true, version: SCRIPT_VERSION, approvalReady: true, archiveReady: true });
   if (p.action === "meters") return out_({ ok: true, meters: readMeters_() });                  // meter list from the Meters sheet
   if (p.action === "techs") return out_({ ok: true, technicians: readLists_().technicians });   // names only, no PINs
   if (p.action === "adminlogin") return out_({ ok: true, valid: adminOk_(p.apin) });
@@ -517,6 +693,20 @@ function doGet(e) {
     ensureApprovalStatuses_("Overtime", OT_COLS);
     const pending = r => String(r.approval_status || "approved").toLowerCase() === "pending";
     return out_({ ok: true, logs: read_("Logs", COLS, {}).filter(pending), overtime: read_("Overtime", OT_COLS, {}).filter(pending) });
+  }
+  if (p.action === "archivePreview") {
+    const cutoff = String(p.cutoff || "");
+    if (!validDate_(cutoff)) return out_({ ok: false, error: "A valid cutoff date is required." });
+    const lock = LockService.getScriptLock();
+    try { lock.waitLock(30000); } catch (error) { return out_({ ok: false, error: "Could not lock the database for preview. Try again shortly." }); }
+    try {
+      const counts = archiveCounts_(collectArchiveRows_(cutoff));
+      return out_({ ok: true, counts: counts.counts, total: counts.total });
+    } catch (error) {
+      return out_({ ok: false, error: String(error.message || error) });
+    } finally {
+      lock.releaseLock();
+    }
   }
   if (p.action === "readings") return out_({ ok: true, rows: read_("Readings", U_COLS, p) });
   if (p.action === "overtime") return out_({ ok: true, rows: read_("Overtime", OT_COLS, p) });
